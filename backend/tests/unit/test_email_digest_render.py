@@ -132,7 +132,8 @@ def test_digest_html_contains_summary_holdings_and_trades() -> None:
     assert "总市值" in html
     assert "美股" in html
     assert "SPY" in html
-    assert "标普 500（SPY）" in html
+    assert "<b>SPY</b>" in html
+    assert "标普 500</span>" in html
     assert ">原因</th>" not in html
     assert "当前低配，可直接使用同币种现金补足目标仓位。" not in html
     assert "建议再平衡" in html
@@ -143,9 +144,9 @@ def test_digest_html_contains_summary_holdings_and_trades() -> None:
     assert "11.1%" in html
     assert "11.11%" not in html
     assert "50.0%" in html
-    assert "+0.0%" in html
-    assert "3.0" in html
-    assert "100.0" in html
+    assert "+0.0 个百分点" in html
+    assert "3 份" in html
+    assert "100 USD" in html
     assert "账户A" not in html
     assert "本次测算无建议交易" not in html
 
@@ -162,8 +163,8 @@ def test_digest_trade_totals_are_separate_and_rounded_after_summing() -> None:
 
     html = build_digest_html(analytics=_analytics(), rebalance=rebalance, local_date=date(2026, 8, 3))
 
-    assert "预计买入金额：¥9,007,199,254,740,993.01" in html
-    assert "预计卖出金额：¥123.46" in html
+    assert "¥9,007,199,254,740,993.01" in html
+    assert "预计卖出金额 ¥123.46" in html
     assert "按参考行情和汇率折算" not in html
     assert "再平衡建议基于当前默认约束计算" not in html
 
@@ -171,7 +172,7 @@ def test_digest_trade_totals_are_separate_and_rounded_after_summing() -> None:
 def test_digest_buy_only_trade_total_has_no_sell_total() -> None:
     html = build_digest_html(analytics=_analytics(), rebalance=_rebalance(), local_date=date(2026, 8, 3))
 
-    assert "预计买入金额：¥72.00" in html
+    assert "¥72.00" in html
     assert "预计卖出金额" not in html
 
 
@@ -181,8 +182,8 @@ def test_digest_sell_only_shows_zero_buys_and_sale_amount() -> None:
     rebalance = _rebalance().model_copy(update={"result": result})
     html = build_digest_html(analytics=_analytics(), rebalance=rebalance, local_date=date(2026, 8, 3))
 
-    assert "预计买入金额：¥0.00" in html
-    assert "预计卖出金额：¥123.45" in html
+    assert "¥0.00" in html
+    assert "预计卖出金额 ¥123.45" in html
 
 
 def test_digest_html_omits_optimizer_trade_reason_column() -> None:
@@ -203,7 +204,8 @@ def test_digest_html_omits_optimizer_trade_reason_column() -> None:
 
     assert ">原因</th>" not in html
     assert optimizer_reason not in html
-    assert "标普 500（SPY）" in html
+    assert "<b>SPY</b>" in html
+    assert "标普 500</span>" in html
 
 
 def test_digest_html_no_trades_shows_hold_copy() -> None:
@@ -297,7 +299,7 @@ def test_digest_html_escapes_the_complete_trade_label() -> None:
         trade_symbol="159209",
     )
 
-    assert "成长&lt;&amp;（159209）" in html
+    assert "成长&lt;&amp;</span>" in html
     assert "成长<&（159209）" not in html
 
 
@@ -365,3 +367,46 @@ def test_anomaly_html_lists_items_without_analysis() -> None:
     assert "SPY" in html
     assert "price" in html
     assert "总市值" not in html
+
+
+def test_digest_layout_preserves_fractional_shares_and_escaped_identity() -> None:
+    holding = _holding().model_copy(update={
+        "name": '<ETF & "growth">', "symbol": "<SPY>",
+        "quantity": "1.23000001", "current_price": "0.001061",
+    })
+    analytics = _analytics().model_copy(update={"holdings": [holding]})
+    html = build_digest_html(analytics=analytics, rebalance=None, local_date=date(2026, 8, 3))
+    assert "1.23000001 份" in html
+    assert "0.001061 USD" in html
+    assert "&lt;SPY&gt;" in html
+    assert "&lt;ETF &amp; &quot;growth&quot;&gt;" in html
+    assert '<ETF & "growth">' not in html
+    assert "max-width:600px" in html
+    assert 'align="right"' in html
+    assert html.index("本次再平衡建议") < html.index("资产配置") < html.index("持仓盈亏")
+
+
+def test_digest_shows_contribution_shortfall_without_trades() -> None:
+    result = _result().model_copy(update={
+        "trades": (), "minimum_contribution_cny": "10000",
+        "net_contribution_cny": "0", "contribution_shortfall_cny": "10000",
+        "optimization_certified": False,
+    })
+    html = build_digest_html(
+        analytics=_analytics(), rebalance=_rebalance().model_copy(update={"result": result}),
+        local_date=date(2026, 8, 3),
+    )
+    assert "最低净投入 ¥10,000.00" in html
+    assert "预计净投入 ¥0.00" in html
+    assert "尚差 ¥10,000.00" in html
+    assert "尚未确认最优性" in html
+    assert "本次测算无建议交易" in html
+
+
+def test_digest_public_link_uses_configured_http_url(monkeypatch) -> None:
+    from app.core.config import Settings
+    settings = Settings(public_url="https://portfolio.example/path?x=1&y=2")
+    monkeypatch.setattr("app.services.email_digest.get_settings", lambda: settings)
+    html = build_digest_html(analytics=_analytics(), rebalance=None, local_date=date(2026, 8, 3))
+    assert 'href="https://portfolio.example/path?x=1&amp;y=2"' in html
+    assert "打开组合校准台" in html

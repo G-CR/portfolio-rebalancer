@@ -36,10 +36,6 @@ def _signed_money(value: object) -> str:
     return f"{Decimal(str(value)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP):+,.2f}"
 
 
-def _one_decimal(value: object) -> str:
-    return f"{Decimal(str(value)):.1f}"
-
-
 def _percent(value: object) -> str:
     return f"{Decimal(str(value)) * 100:.1f}%"
 
@@ -68,76 +64,84 @@ def _table(headers: list[str], rows: list[list[str]]) -> str:
     return f"<table style=\"border-collapse:collapse;width:100%;\"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
 
 
+def _digest_section(title: str, content: str) -> str:
+    return (
+        '<tr><td style="padding:26px 24px;border-top:1px solid #e2e8e3;">'
+        f'<h2 style="font-size:17px;margin:0 0 18px;color:#18221d;">{_esc(title)}</h2>'
+        f'{content}</td></tr>'
+    )
+
+
+def _digest_table(headers: list[str], rows: list[list[str]]) -> str:
+    head = []
+    for index, header in enumerate(headers):
+        align = "left" if index == 0 else "right"
+        head.append(
+            f'<th scope="col" align="{align}" style="padding:10px 6px;font-size:12px;'
+            'font-weight:500;color:#67746b;border-bottom:1px solid #dbe3dc;">'
+            f'{_esc(header)}</th>'
+        )
+    body = []
+    for row in rows:
+        cells = []
+        for index, cell in enumerate(row):
+            align = "left" if index == 0 else "right"
+            cells.append(
+                f'<td align="{align}" style="padding:14px 6px;font-size:14px;'
+                'line-height:1.5;vertical-align:top;overflow-wrap:anywhere;'
+                f'border-bottom:1px solid #edf0ed;font-variant-numeric:tabular-nums;">{cell}</td>'
+            )
+        body.append("<tr>" + "".join(cells) + "</tr>")
+    return (
+        '<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">'
+        f'<thead><tr>{"".join(head)}</tr></thead><tbody>{"".join(body)}</tbody></table>'
+    )
+
+
+def _exact_decimal(value: object) -> str:
+    # String formatting preserves fractional shares and source price precision.
+    text = format(Decimal(str(value)), "f")
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
+def _pnl_color(value: object) -> str:
+    amount = Decimal(str(value))
+    if amount > 0:
+        return "#b64435"
+    if amount < 0:
+        return "#2e7458"
+    return "#18221d"
+
+
+def _holding_identity(symbol: str, name: str | None) -> str:
+    label = f'<b>{_esc(symbol)}</b>'
+    if name and name != symbol:
+        label += f'<br><span style="font-size:12px;color:#728076;">{_esc(name)}</span>'
+    return label
+
+
 def build_digest_html(
     *,
     analytics: PortfolioAnalyticsResponse,
     rebalance: RebalancePreviewResponse | None,
     local_date: date,
 ) -> str:
-    stale_banner = ""
+    warning = ""
     if analytics.has_stale_data:
-        stale_banner = (
-            "<p style=\"background:#fff7e0;border:1px solid #e0b94d;color:#7a5a00;"
-            "padding:10px;font-size:13px;\">部分行情数据可能过期，以下内容基于最近有效数据。</p>"
+        warning = (
+            '<p style="margin:16px 0 0;font-size:12px;color:#926d19;">'
+            '部分行情数据可能过期，采用最近可用值。</p>'
         )
-
-    decision = analytics.decision
-    summary_rows = [
-        ["总市值 (CNY)", _money(analytics.market_value_cny)],
-        ["总浮动盈亏 (CNY)", _signed_money(analytics.unrealized_pnl)],
-        ["总盈亏率", _percent(analytics.unrealized_return)],
-        ["决策", f"{_esc(decision.title)}（{_esc(decision.reason)}）"],
-        [
-            "数据时间",
-            _esc(_data_time(analytics.as_of)),
-        ],
-    ]
-
-    class_rows = [
-        [
-            _esc(item.name),
-            _percent(item.target_weight),
-            _percent(item.actual_weight),
-            f"{Decimal(item.drift) * 100:+.1f}%",
-            _signed_money(item.unrealized_pnl),
-        ]
-        for item in analytics.asset_classes
-    ]
-
-    class_names = {item.id: item.name for item in analytics.asset_classes}
-    holdings_by_class: list[tuple[str, list]] = []
-    for holding in analytics.holdings:
-        name = class_names.get(holding.asset_class_id, "未分类")
-        if holdings_by_class and holdings_by_class[-1][0] == name:
-            holdings_by_class[-1][1].append(holding)
-        else:
-            holdings_by_class.append((name, [holding]))
-
-    holding_sections = []
-    for class_name, holdings in holdings_by_class:
-        rows = [
-            [
-                _one_decimal(holding.quantity),
-                _one_decimal(holding.current_price),
-                _money(holding.market_value_cny),
-                _signed_money(holding.unrealized_pnl),
-                _percent(holding.unrealized_return),
-            ]
-            for holding in holdings
-        ]
-        holding_sections.append(
-            f"<h3 style=\"margin:18px 0 6px;font-size:14px;\">{_esc(class_name)}</h3>"
-            + _table(
-                [
-                    "份额",
-                    "现价",
-                    "市值 (CNY)",
-                    "浮动盈亏 (CNY)",
-                    "盈亏率",
-                ],
-                rows,
-            )
-        )
+    pnl_color = _pnl_color(analytics.unrealized_pnl)
+    summary = f'''<tr><td style="padding:28px 24px;background:#f0f5f0;">
+      <p style="margin:0 0 10px;color:#637167;font-size:13px;">核心资产池总市值 · 人民币</p>
+      <p style="margin:0 0 24px;font-size:36px;line-height:1.15;font-weight:700;letter-spacing:-1px;color:#18221d;">¥{_money(analytics.market_value_cny)}</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+        <td width="60%"><p style="margin:0 0 6px;color:#637167;font-size:12px;">浮动盈亏</p><strong style="font-size:23px;color:{pnl_color};">{_signed_money(analytics.unrealized_pnl)}</strong></td>
+        <td><p style="margin:0 0 6px;color:#637167;font-size:12px;">盈亏率</p><strong style="font-size:23px;color:{pnl_color};">{_percent(analytics.unrealized_return)}</strong></td>
+      </tr></table>
+      <p style="margin:22px 0 0;font-size:13px;color:#465a4b;line-height:1.6;">{_esc(analytics.decision.title)} · 允许偏离 ±{_exact_decimal(Decimal(analytics.tolerance) * 100)} 个百分点</p>
+    </td></tr>'''
 
     names_by_symbol: dict[str, set[str]] = {}
     for holding in analytics.holdings:
@@ -147,78 +151,113 @@ def build_digest_html(
         for symbol, names in names_by_symbol.items()
         if len(names) == 1
     }
-
-    if rebalance is not None and rebalance.result.trades:
-        trade_rows = []
-        for trade in rebalance.result.trades:
-            holding_name = holding_names.get(trade.symbol)
-            trade_label = (
-                f"{holding_name}（{trade.symbol}）"
-                if holding_name and holding_name != trade.symbol
-                else trade.symbol
-            )
-            trade_rows.append([
-                _esc(trade_label),
-                "买入" if trade.action == "buy" else "卖出",
-                _one_decimal(trade.quantity),
-                _money(trade.amount_cny),
-            ])
-        with localcontext() as context:
-            context.prec = 60
-            buy_total = sum(
-                (Decimal(trade.amount_cny) for trade in rebalance.result.trades if trade.action == "buy"),
-                Decimal("0"),
-            )
-            sell_trades = [trade for trade in rebalance.result.trades if trade.action == "sell"]
-            sell_total = sum(
-                (Decimal(trade.amount_cny) for trade in sell_trades), Decimal("0")
-            )
-            totals = f"<strong>预计买入金额：¥{_money(buy_total)}</strong>"
-            if sell_trades:
-                totals += f"<br><strong>预计卖出金额：¥{_money(sell_total)}</strong>"
-        rebalance_html = (
-            f'<p style="font-size:13px;line-height:1.6;">{totals}</p>'
-            + _table(
-                ["标的", "方向", "数量", "金额 (CNY)"],
-                trade_rows,
-            )
-        )
-    elif rebalance is not None:
-        rebalance_html = "<p style=\"font-size:13px;\">本次测算无建议交易。</p>"
+    if rebalance is None:
+        rebalance_html = '<p style="font-size:14px;">再平衡建议暂不可用。</p>'
     else:
-        rebalance_html = "<p style=\"font-size:13px;\">再平衡建议暂不可用。</p>"
-
-    if rebalance is not None and Decimal(rebalance.result.minimum_contribution_cny) > 0:
         result = rebalance.result
-        rebalance_html = (
-            f'<p style="font-size:13px;">最低净投入 ¥{_money(result.minimum_contribution_cny)}'
-            f' · 预计净投入 ¥{_money(result.net_contribution_cny)}'
-            + (
-                f' · 尚差 ¥{_money(result.contribution_shortfall_cny)}'
-                if Decimal(result.contribution_shortfall_cny) > 0 else ' · 已达到下限'
+        rebalance_html = ""
+        if result.trades:
+            with localcontext() as context:
+                context.prec = 60
+                buy_total = sum(
+                    (Decimal(trade.amount_cny) for trade in result.trades if trade.action == "buy"),
+                    Decimal("0"),
+                )
+                sell_total = sum(
+                    (Decimal(trade.amount_cny) for trade in result.trades if trade.action == "sell"),
+                    Decimal("0"),
+                )
+            rebalance_html = (
+                '<div style="padding:18px;background:#eef3f8;margin-bottom:16px;">'
+                '<p style="margin:0 0 6px;font-size:12px;color:#50677e;">预计买入金额</p>'
+                f'<strong style="font-size:28px;color:#2f5da8;">¥{_money(buy_total)}</strong>'
             )
-            + ('' if result.optimization_certified else ' · 尚未确认最优性')
-            + '</p>' + rebalance_html
-        )
+            if any(trade.action == "sell" for trade in result.trades):
+                rebalance_html += (
+                    '<p style="font-size:13px;margin:12px 0 0;">'
+                    f'预计卖出金额 ¥{_money(sell_total)}</p>'
+                )
+        if Decimal(result.minimum_contribution_cny) > 0:
+            progress = (
+                f'尚差 ¥{_money(result.contribution_shortfall_cny)}'
+                if Decimal(result.contribution_shortfall_cny) > 0 else '已达下限'
+            )
+            rebalance_html += (
+                '<p style="margin:14px 0;font-size:13px;line-height:1.7;">'
+                f'最低净投入 ¥{_money(result.minimum_contribution_cny)}<br>'
+                f'预计净投入 ¥{_money(result.net_contribution_cny)} · {progress}'
+                + ('' if result.optimization_certified else ' · 尚未确认最优性')
+                + '</p>'
+            )
+        if result.trades:
+            rebalance_html += '</div>'
+            trade_rows = []
+            for trade in result.trades:
+                action = "买入" if trade.action == "buy" else "卖出"
+                color = "#2f5da8" if trade.action == "buy" else "#926d19"
+                trade_rows.append([
+                    _holding_identity(trade.symbol, holding_names.get(trade.symbol)),
+                    f'<span style="color:{color};font-weight:600;">{action}</span><br>{_exact_decimal(trade.quantity)}',
+                    _money(trade.amount_cny),
+                ])
+            rebalance_html += _digest_table(["标的", "动作 / 份额", "参考金额 ¥"], trade_rows)
+        else:
+            rebalance_html += '<p style="font-size:14px;">本次测算无建议交易。</p>'
 
-    return f"""<!DOCTYPE html>
-<html lang="zh-CN">
-<body style="margin:0;padding:20px;background:#f5f5f5;font-family:'Microsoft YaHei',sans-serif;">
-  <div style="max-width:760px;margin:0 auto;background:#ffffff;padding:24px;border:1px solid #e5e5e5;">
-    <h1 style="margin:0 0 4px;font-size:20px;">投资组合日报</h1>
-    <p style="margin:0 0 16px;color:#666;font-size:12px;">{_esc(local_date.isoformat())}</p>
-    {stale_banner}
-    <h2 style="font-size:14px;">组合摘要</h2>
-    {_table(["指标", "数值"], summary_rows)}
-    <h2 style="font-size:14px;margin-top:18px;">资产类别</h2>
-    {_table(["名称", "目标占比", "实际占比", "偏移", "浮动盈亏 (CNY)"], class_rows)}
-    <h2 style="font-size:14px;margin-top:18px;">持仓盈亏明细</h2>
-    {''.join(holding_sections) or '<p style="font-size:13px;">暂无持仓。</p>'}
-    <h2 style="font-size:14px;margin-top:18px;">再平衡建议</h2>
-    {rebalance_html}
-  </div>
-</body>
-</html>"""
+    allocation = []
+    for item in analytics.asset_classes:
+        actual = Decimal(item.actual_weight) * 100
+        drift = Decimal(item.drift) * 100
+        width = min(Decimal("100"), max(Decimal("0"), actual))
+        color = "#b68622" if abs(Decimal(item.drift)) > Decimal(analytics.tolerance) else "#2e7458"
+        # A real width on the background avoids expanding a zero-width bar in mail clients.
+        bar = (
+            f'<td width="{width:f}%" style="height:7px;background:#2f5da8;font-size:0;">&nbsp;</td>'
+            if width > 0 else ""
+        )
+        if width < 100:
+            bar += f'<td width="{100 - width:f}%" style="height:7px;background:#e8ede8;font-size:0;">&nbsp;</td>'
+        allocation.append(f'''<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:18px;">
+          <tr><td style="font-size:14px;font-weight:600;">{_esc(item.name)}</td><td align="right" style="font-size:13px;color:{color};">{drift:+.1f} 个百分点</td></tr>
+          <tr><td colspan="2" style="padding:9px 0;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;"><tr>{bar}</tr></table></td></tr>
+          <tr><td colspan="2" style="font-size:12px;color:#728076;">实际 {_percent(item.actual_weight)} · 目标 {_percent(item.target_weight)}</td></tr>
+        </table>''')
+
+    holding_rows = []
+    for holding in analytics.holdings:
+        color = _pnl_color(holding.unrealized_pnl)
+        holding_rows.append([
+            _holding_identity(holding.symbol, holding.name),
+            f'{_exact_decimal(holding.quantity)} 份<br>'
+            f'<span style="font-size:12px;color:#728076;">{_exact_decimal(holding.current_price)} {_esc(holding.trade_currency)}</span>',
+            f'<span style="color:{color};">{_signed_money(holding.unrealized_pnl)}</span><br>'
+            f'<span style="font-size:12px;color:{color};">{_percent(holding.unrealized_return)}</span>',
+        ])
+    holdings_html = (
+        _digest_table(["标的", "持仓 / 现价", "浮动盈亏 ¥"], holding_rows)
+        if holding_rows else '<p style="font-size:14px;">暂无持仓。</p>'
+    )
+    footer = ""
+    public_url = get_settings().public_url
+    if public_url:
+        footer = (
+            '<tr><td style="padding:22px 24px;border-top:1px solid #e2e8e3;">'
+            f'<a href="{_esc(public_url)}" style="display:inline-block;background:#233d30;color:#ffffff;'
+            'text-decoration:none;padding:12px 20px;font-size:14px;">打开组合校准台 ↗</a></td></tr>'
+        )
+    return f'''<!DOCTYPE html>
+<html lang="zh-CN"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body style="margin:0;padding:24px 8px;background:#f3f5f3;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',Arial,sans-serif;color:#18221d;">
+<table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e0e6e0;">
+  <tr><td style="padding:24px;"><h1 style="margin:0;font-size:21px;font-weight:700;">投资组合日报</h1>
+    <p style="margin:8px 0 0;font-size:12px;color:#728076;">{_esc(local_date.isoformat())} · 行情截至 {_esc(_data_time(analytics.as_of))}</p>{warning}
+  </td></tr>
+  {summary}
+  {_digest_section("本次再平衡建议", rebalance_html)}
+  {_digest_section("资产配置", "".join(allocation))}
+  {_digest_section("持仓盈亏", holdings_html)}
+  {footer}
+</table></body></html>'''
 
 
 def build_anomaly_html(*, items: list[dict[str, object]], local_date: date) -> str:

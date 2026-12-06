@@ -9,6 +9,8 @@
       - "127.0.0.1:${PORTFOLIO_PORT:-3000}:80"
 
   api:
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:-}
     build:
       context: ./backend
       target: development
@@ -32,6 +34,8 @@
       - "8000"
 
   worker:
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:-}
     build:
       context: ./backend
       target: development
