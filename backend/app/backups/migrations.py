@@ -136,12 +136,19 @@ def _v3_to_v4(member: str, row: dict[str, Any]) -> dict[str, Any]:
     return row
 
 
+def _v4_to_v5(member: str, row: dict[str, Any]) -> dict[str, Any]:
+    if member == "data/settings.json":
+        row.setdefault("valuation_strategy", None)
+    return row
+
+
 # Each entry upgrades exactly one version.  Current-version archives need no
 # transform; older versions are streamed through these ordered row transforms.
 MIGRATIONS: dict[int, Migration] = {
     1: lambda member, row: row,
     2: _v2_to_v3,
     3: _v3_to_v4,
+    4: _v4_to_v5,
 }
 
 

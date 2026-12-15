@@ -16,25 +16,26 @@ export type RebalanceFormState = {
 type Props = {
   value: RebalanceFormState;
   pending: boolean;
+  pooled?: boolean;
   disabled: boolean;
   hasPreview: boolean;
   onChange: (value: RebalanceFormState) => void;
   onSubmit: () => void;
 };
 
-export function RebalanceInputs({ value, pending, disabled, hasPreview, onChange, onSubmit }: Props) {
+export function RebalanceInputs({ value, pending, pooled, disabled, hasPreview, onChange, onSubmit }: Props) {
   const set = <K extends keyof RebalanceFormState>(key: K, next: RebalanceFormState[K]) => onChange({ ...value, [key]: next });
   return (
     <aside className={styles.inputs} aria-labelledby="rebalance-inputs-title">
       <header className={styles.panelHeading}>
         <p>CALIBRATION INPUT</p>
-        <h2 id="rebalance-inputs-title">本次可用资金上限与约束</h2>
+        <h2 id="rebalance-inputs-title">{pooled ? "其余资产再平衡" : "本次可用资金上限与约束"}</h2>
       </header>
 
       <div className={styles.fieldGrid}>
-        <FormField label="人民币" suffix="CNY"><input inputMode="decimal" value={value.availableCny} disabled={disabled} onChange={(event) => set("availableCny", event.target.value)} /></FormField>
-        <FormField label="美元" suffix="USD"><input inputMode="decimal" value={value.availableUsd} disabled={disabled} onChange={(event) => set("availableUsd", event.target.value)} /></FormField>
-        <FormField label="每月最低净投入" suffix="CNY"><input inputMode="decimal" value={value.minimumContributionCny} disabled={disabled} onChange={(event) => set("minimumContributionCny", event.target.value)} /></FormField>
+        <FormField label="人民币" suffix="CNY"><input inputMode="decimal" value={value.availableCny} disabled={disabled || pooled} onChange={(event) => set("availableCny", event.target.value)} /></FormField>
+        <FormField label="美元" suffix="USD"><input inputMode="decimal" value={value.availableUsd} disabled={disabled || pooled} onChange={(event) => set("availableUsd", event.target.value)} /></FormField>
+        <FormField label={pooled ? "再平衡池最低净投入" : "每月最低净投入"} suffix="CNY"><input inputMode="decimal" value={value.minimumContributionCny} disabled={disabled} onChange={(event) => set("minimumContributionCny", event.target.value)} /></FormField>
         <FormField label="允许偏离" suffix="%"><input inputMode="decimal" value={value.tolerance} disabled={disabled} onChange={(event) => set("tolerance", event.target.value)} /></FormField>
       </div>
 

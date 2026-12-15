@@ -10,6 +10,7 @@ import { createQueryClient } from "../src/app/providers";
 import { rebalancePreviewFixture } from "./fixtures";
 
 export const server = setupServer(
+  http.get("/api/strategy", () => HttpResponse.json(null)),
   http.get("/api/settings/rebalance-defaults", () => HttpResponse.json({
     available_cny: "0",
     available_usd: "0",

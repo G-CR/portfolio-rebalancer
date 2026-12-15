@@ -1,3 +1,4 @@
+import { strategyKey } from "../strategy/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiRequest, jsonBody } from "../../api/client";
@@ -37,6 +38,7 @@ export function useRefreshMarketData() {
       );
       if (!hasIncompleteRequiredData) {
         void queryClient.invalidateQueries({ queryKey: portfolioAnalyticsKey });
+      void queryClient.invalidateQueries({ queryKey: strategyKey });
       }
       void queryClient.invalidateQueries({ queryKey: holdingsQueryRoot });
       void queryClient.invalidateQueries({ queryKey: snapshotsQueryRoot });

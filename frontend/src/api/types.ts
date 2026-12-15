@@ -301,6 +301,7 @@ export interface PurchasePayload {
 }
 
 export interface SellPayload {
+  settlement_amount?: string;
   quantity: DecimalString;
   note: string | null;
 }

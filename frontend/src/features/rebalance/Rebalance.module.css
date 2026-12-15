@@ -143,3 +143,9 @@
 }
 @media (max-width: 420px) { .driftTrackTwo, .driftTrackThree { grid-template-columns: 1fr; } .driftArrow { justify-self: center; transform: rotate(90deg); } .summary .remainingCash { grid-template-columns: 1fr; } .summary .remainingCash div { border-right: 0; border-bottom: 1px solid var(--color-rule); } .summary .remainingCash div:last-child { border-bottom: 0; } }
 @media (prefers-reduced-motion: reduce) { .loading svg { animation: none; } }
+
+.strategyControls { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.strategyControls details { flex: 1 1 230px; min-width: 0; border-top: 1px solid var(--color-rule); }
+.strategyControls summary { padding: var(--space-3) 0; cursor: pointer; }
+.strategyForm { display: grid; gap: var(--space-3); max-width: 440px; margin: var(--space-3) 0; }
+.strategyForm button { justify-self: start; }

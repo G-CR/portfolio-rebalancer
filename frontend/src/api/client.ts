@@ -52,7 +52,8 @@ async function errorDetail(response: Response): Promise<ApiErrorDetail> {
 
   return {
     code: "VALIDATION_ERROR",
-    message: validationMessage(rawDetail) || `Request failed with status ${response.status}.`,
+    message: (typeof rawDetail === "string" ? rawDetail : validationMessage(rawDetail))
+      || `Request failed with status ${response.status}.`,
     errors: rawDetail,
   };
 }

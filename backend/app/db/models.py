@@ -437,6 +437,7 @@ class Setting(Base):
         Numeric(28, 12), nullable=False, server_default="0"
     )
 
+    valuation_strategy: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
 
 
 class EncryptedSecret(Base):

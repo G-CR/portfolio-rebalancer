@@ -20,6 +20,7 @@ from app.services.errors import ServiceError
 from app.services.market_data import refresh_all_required_data
 from app.services.rebalancing import preview_rebalance_with_defaults
 from app.services.snapshots import create_daily_snapshot_if_complete
+from app.services.valuation_strategy import read_strategy, strategy_setting, strategy_view
 
 logger = logging.getLogger(__name__)
 
@@ -125,6 +126,7 @@ def build_digest_html(
     analytics: PortfolioAnalyticsResponse,
     rebalance: RebalancePreviewResponse | None,
     local_date: date,
+    strategy: dict | None = None,
 ) -> str:
     warning = ""
     if analytics.has_stale_data:
@@ -237,6 +239,29 @@ def build_digest_html(
         _digest_table(["标的", "持仓 / 现价", "浮动盈亏 ¥"], holding_rows)
         if holding_rows else '<p style="font-size:14px;">暂无持仓。</p>'
     )
+    strategy_section = ""
+    if strategy is not None:
+        state = strategy["state"]
+        trade = strategy["trade"]
+        signal = state.signal
+        valuation = (
+            f'十年 PE 分位 {_exact_decimal(signal.percentile)}% · {_esc(signal.observation_date)} · {_esc(signal.source)}'
+            if signal else '尚未登记月末估值'
+        )
+        if not strategy["signal_current"]:
+            action = f'等待 {_esc(strategy["completed_month"])} 月末估值'
+        elif strategy["csi_holdings_value"] is None:
+            action = '等待有效行情'
+        elif trade and Decimal(trade["quantity"]) > 0:
+            direction = "买入" if trade["action"] == "buy" else "卖出"
+            action = f'P{trade["tier"]} 档 · 建议{direction} {_exact_decimal(trade["quantity"])} 份 · 约 ¥{_money(trade["amount"])}'
+        else:
+            action = '本期无买卖建议'
+        strategy_section = _digest_section("沪深 300 估值策略", (
+            f'<p>{valuation}</p><p><strong>{action}</strong></p>'
+            f'<p>沪深 300 可用 ¥{_money(state.csi_cash)} · 待到期 ¥{_money(state.csi_repo)}</p>'
+            f'<p>其余资产可用 ¥{_money(state.rebalance_cny)} · USD {_money(state.rebalance_usd)}</p>'
+        ))
     footer = ""
     public_url = get_settings().public_url
     if public_url:
@@ -253,7 +278,8 @@ def build_digest_html(
     <p style="margin:8px 0 0;font-size:12px;color:#728076;">{_esc(local_date.isoformat())} · 行情截至 {_esc(_data_time(analytics.as_of))}</p>{warning}
   </td></tr>
   {summary}
-  {_digest_section("本次再平衡建议", rebalance_html)}
+  {strategy_section}
+  {_digest_section("其余资产再平衡" if strategy else "本次再平衡建议", rebalance_html)}
   {_digest_section("资产配置", "".join(allocation))}
   {_digest_section("持仓盈亏", holdings_html)}
   {footer}
@@ -325,6 +351,13 @@ async def _run_digest(session: AsyncSession, config, local_date: date) -> str:
         rebalance = await preview_rebalance_with_defaults(session)
     except ServiceError:
         rebalance = None
+    strategy = None
+    state = read_strategy(await strategy_setting(session))
+    if state is not None:
+        try:
+            strategy = await strategy_view(session, state)
+        except ServiceError:
+            pass
     await send_email(
         config,
         subject=f"投资组合日报 {local_date.isoformat()}",
@@ -332,6 +365,7 @@ async def _run_digest(session: AsyncSession, config, local_date: date) -> str:
             analytics=analytics,
             rebalance=rebalance,
             local_date=local_date,
+            strategy=strategy,
         ),
     )
     return "sent"

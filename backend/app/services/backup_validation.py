@@ -35,6 +35,7 @@ from app.core.decimal import fits_numeric_28_12
 from app.db.models import DEFAULT_SETTINGS_ID
 from app.schemas.rebalance import RebalanceResultResponse, TradeSuggestionResponse
 from app.schemas.email_settings import EmailSettingsUpdate
+from app.schemas.strategy import StrategyState
 from pydantic import TypeAdapter, ValidationError
 from app.services.backup_storage import BackupSourceLease, BackupStorage
 from app.services.rebalance_version import rebalance_data_version
@@ -427,6 +428,8 @@ def _validate_scalars(member: str, row: dict[str, JsonValue]) -> None:
         if _decimal(row["default_tolerance"]) > 1:
             raise _Incompatible
         try:
+            if row["valuation_strategy"] is not None:
+                StrategyState.model_validate(row["valuation_strategy"])
             email = EmailSettingsUpdate.model_validate({
                 "enabled": row["email_enabled"], "recipient": row["email_recipient"],
                 "smtp_host": row["email_smtp_host"], "smtp_port": row["email_smtp_port"],

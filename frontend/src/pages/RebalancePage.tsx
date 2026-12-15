@@ -11,6 +11,8 @@ import { useLatestRebalancePreviewJob, useRebalancePreview, useRebalancePreviewJ
 import { ProjectedAllocation } from "../features/rebalance/ProjectedAllocation";
 import { RebalanceInputs, type RebalanceFormState } from "../features/rebalance/RebalanceInputs";
 import { RebalanceSummary } from "../features/rebalance/RebalanceSummary";
+import { StrategyPanel } from "../features/strategy/StrategyPanel";
+import { useStrategy } from "../features/strategy/api";
 import { TradeSuggestions } from "../features/rebalance/TradeSuggestions";
 import styles from "../features/rebalance/Rebalance.module.css";
 
@@ -109,6 +111,18 @@ export function RebalancePage() {
   const defaultsHydrated = useRef(false);
   const assetClasses = useAssetClasses();
   const holdings = useHoldings();
+  const strategy = useStrategy();
+  const strategyVersion = strategy.data?.state.version;
+  const previousStrategyVersion = useRef(strategyVersion);
+  useEffect(() => {
+    if (previousStrategyVersion.current !== strategyVersion) {
+      if (previousStrategyVersion.current !== undefined || strategy.data) setRestoredOutdated(true);
+      previousStrategyVersion.current = strategyVersion;
+    }
+  }, [strategyVersion, strategy.data]);
+  const displayedForm = strategy.data ? {
+    ...form, availableCny: strategy.data.state.rebalance_cny, availableUsd: strategy.data.state.rebalance_usd,
+  } : form;
   useEffect(() => {
     if (refreshVersion === observedRefreshVersion.current) return;
     observedRefreshVersion.current = refreshVersion;
@@ -231,9 +245,11 @@ export function RebalancePage() {
       <header className={styles.pageHeader}>
         <div><p>REBALANCE WORKBENCH</p><h1>再平衡校准</h1><span>建议只用于规划，不会连接券商或自动提交订单。</span></div>
       </header>
+      {strategy.data !== undefined && <StrategyPanel view={strategy.data} holdings={holdings.data ?? []} />}
+      {strategy.isError && <p className={styles.error} role="alert">{strategy.error.message}</p>}
       <div className={styles.workspace}>
         {!defaultsReady ? <div className={styles.defaultsLoading} role="status"><RefreshCw size={18} aria-hidden="true" />正在载入上次使用的资金与约束</div> : <>
-          <RebalanceInputs value={form} pending={submitting || preview.isPending || previewJob.isFetching || Boolean(previewJobId) || saveDefaults.isPending} disabled={!restoreHandled} hasPreview={Boolean(currentPreview)} onChange={(next) => { setForm(next); setIsDirty(Boolean(currentPreview)); }} onSubmit={() => void runPreview()} />
+          <RebalanceInputs value={displayedForm} pooled={Boolean(strategy.data)} pending={submitting || preview.isPending || previewJob.isFetching || Boolean(previewJobId) || saveDefaults.isPending} disabled={!restoreHandled} hasPreview={Boolean(currentPreview)} onChange={(next) => { setForm(next); setIsDirty(Boolean(currentPreview)); }} onSubmit={() => void runPreview(displayedForm)} />
           <main className={styles.results}>
           {defaults.isError ? <p className={styles.defaultsWarning}>默认配置载入失败，当前使用内置默认值。</p> : null}
           {defaultsWarning ? <p className={styles.defaultsWarning}>{defaultsWarning}</p> : null}
@@ -245,7 +261,7 @@ export function RebalancePage() {
             <AlertTriangle size={20} aria-hidden="true" /><div><h2>部分行情数据已过期</h2><p>使用当前旧值测算前，需要明确确认。重新测算后，结果会保留过期数据标记。</p><label><input type="checkbox" checked={form.acknowledgeStaleData} onChange={(event) => { setForm({ ...form, acknowledgeStaleData: event.target.checked }); setIsDirty(true); }} />我已了解数据时效风险</label></div>
           </section> : null}
           {generalError ? <p className={styles.error} role="alert">{generalError}</p> : null}
-          {restoredOutdated && currentPreview ? <p className={styles.dirtyNotice}>上次测算结果仅供参考：持仓或行情已变化，请重新测算。</p> : null}
+          {restoredOutdated && currentPreview ? <p className={styles.dirtyNotice}>上次测算结果仅供参考：持仓、资金或行情已变化，请重新测算。</p> : null}
           {isDirty && currentPreview ? <p className={styles.dirtyNotice}>参数已修改，请重新测算。</p> : null}
           {assetClasses.isError ? <p className={styles.error} role="alert">资产类别名称载入失败。</p> : null}
           {currentPreview ? <>

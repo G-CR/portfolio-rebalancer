@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic_core import PydanticCustomError
 
 from app.core.decimal import fits_numeric_28_12
@@ -150,6 +150,7 @@ class SellPreviewRequest(BaseModel):
     model_config = ConfigDict(frozen=True, str_strip_whitespace=True)
 
     quantity: DecimalString
+    settlement_amount: Annotated[Decimal, Field(ge=0, max_digits=22, decimal_places=6)] | None = None
     note: str | None = None
 
     @field_validator("quantity")

@@ -27,6 +27,7 @@ from app.schemas.cost_adjustment import (
 )
 from app.services.errors import ServiceError
 from app.services.market_data import resolve_current_fx_rate
+from app.services.valuation_strategy import apply_strategy_fill, read_strategy, strategy_setting
 
 _CNY = "CNY"
 _ONE = Decimal("1")
@@ -184,6 +185,25 @@ async def confirm_adjustment(
         raise _numeric_range_error() from exc
     before = preview.before
     after = preview.after
+
+    if request.operation in {"purchase", "sell"}:
+        setting = await strategy_setting(session, lock=True)
+        if read_strategy(setting) is not None:
+            cny_fee = _ZERO
+            if request.operation == "purchase":
+                purchase = PurchasePreviewRequest.model_validate(request.payload)
+                amount = purchase.quantity * purchase.price
+                if preview.fee and preview.fee.amount:
+                    if preview.fee.currency == holding.trade_currency:
+                        amount += preview.fee.amount
+                    else:
+                        cny_fee = preview.fee.amount
+            else:
+                amount = SellPreviewRequest.model_validate(request.payload).settlement_amount
+            await apply_strategy_fill(
+                session, holding, after_quantity=after.quantity,
+                is_buy=request.operation == "purchase", amount=amount, cny_fee=cny_fee,
+            )
 
     holding.quantity = after.quantity
     holding.average_cost_price = after.average_price
@@ -398,6 +418,7 @@ def _preview_sell_from_holding(
         input_summary={
             "quantity": _decimal_string(payload.quantity),
             "note": _normalized_optional_note(payload.note),
+            **({"settlement_amount": _decimal_string(payload.settlement_amount)} if payload.settlement_amount is not None else {}),
         },
     )
 

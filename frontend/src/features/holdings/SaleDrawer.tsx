@@ -1,3 +1,4 @@
+import { useStrategy } from "../strategy/api";
 import { Check } from "lucide-react";
 import { useMemo, useState } from "react";
 
@@ -15,13 +16,15 @@ type Props = { holding: Holding; open: boolean; onClose: () => void; onUpdated?:
 export function SaleDrawer({ holding, open, onClose, onUpdated }: Props) {
   const previewMutation = useSellPreview(holding.id);
   const confirmMutation = useConfirmAdjustment<SellPayload>(holding.id);
+  const strategy = useStrategy();
+  const [settlement, setSettlement] = useState("");
   const [quantity, setQuantity] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const payload = useMemo<SellPayload>(() => ({ quantity, note: note.trim() || null }), [note, quantity]);
+  const payload = useMemo<SellPayload>(() => ({ quantity, note: note.trim() || null, ...(settlement ? { settlement_amount: settlement } : {}) }), [note, quantity, settlement]);
   const auto = useAutomaticPreview(payload, open && Boolean(quantity), previewMutation.mutateAsync);
   const preview = auto.preview;
-  const canConfirm = Boolean(preview && previewIdentityMatches(preview));
+  const canConfirm = Boolean(preview && previewIdentityMatches(preview) && (!strategy.data || settlement));
 
   async function confirm() {
     if (!preview) return;
@@ -52,6 +55,7 @@ export function SaleDrawer({ holding, open, onClose, onUpdated }: Props) {
         <section className={styles.drawerSection}>
           <div className={styles.sectionHeading}><span className={styles.step}>01</span><div><h3>卖出份额</h3><p>卖出只减少当前份额，保留剩余持仓的平均成本价。</p></div></div>
           <FormField label="卖出份额" required><input type="text" inputMode="decimal" value={quantity} onChange={(event) => setQuantity(event.target.value)} /></FormField>
+          {strategy.data && <FormField label="实际到账金额" suffix={holding.trade_currency} required><input type="number" min="0" step="0.000001" value={settlement} onChange={(event) => setSettlement(event.target.value)} /></FormField>}
           <FormField label="调整备注"><textarea value={note} onChange={(event) => setNote(event.target.value)} /></FormField>
         </section>
         {auto.pending ? <p role="status">正在计算调整结果…</p> : null}

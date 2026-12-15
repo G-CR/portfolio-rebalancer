@@ -28,6 +28,7 @@ from app.schemas.rebalance import (
     TradeSuggestionResponse,
 )
 from app.services.errors import ServiceError
+from app.services.valuation_strategy import read_strategy, strategy_holding
 from app.services.market_data import refresh_all_required_data
 from app.services.rebalance_version import rebalance_data_version, rebalance_preview_input_signature
 from app.services.snapshots import (
@@ -198,12 +199,15 @@ def _input_signature_for_context(context: dict[str, object]) -> str:
             for key, item in context["effective_inputs"].items()
         },
         holding_versions=context["holding_versions"],
-        asset_class_targets=context["asset_class_targets"],
+        asset_class_targets={
+            **context["asset_class_targets"],
+            **({"strategy_version": str(context["strategy"].version)} if context.get("strategy") else {}),
+        },
     )
 
 
 async def current_preview_input_signature(session: AsyncSession) -> str:
-    return _input_signature_for_context(await _load_rebalance_context(session))
+    return _input_signature_for_context(await _load_rebalance_context(session, use_strategy=True))
 
 
 async def create_rebalance_plan(
@@ -445,7 +449,8 @@ async def _prepare_rebalance(
     allow_stale: bool,
     optimization_deadline: float | None = None,
 ) -> _PreparedRebalance:
-    context = await _load_rebalance_context(session)
+    context = await _load_rebalance_context(session, use_strategy=True)
+    strategy = context["strategy"]
     statuses = {item.status for item in context["effective_inputs"].values()}
     if context["incomplete_items"]:
         raise ServiceError(
@@ -492,11 +497,12 @@ async def _prepare_rebalance(
         asset_classes=context["asset_classes"],
         holdings=context["holdings"],
         effective_inputs=context["effective_inputs"],
-        available_cny=payload.available_cny,
-        available_usd=payload.available_usd,
+        available_cny=strategy.rebalance_cny if strategy else payload.available_cny,
+        available_usd=strategy.rebalance_usd if strategy else payload.available_usd,
         minimum_contribution_cny=payload.minimum_contribution_cny,
         tolerance=resolved_constraints.tolerance,
         allow_sell=resolved_constraints.allow_sell,
+        targets=context["normalized_targets"],
         allow_fx=resolved_constraints.allow_fx,
         optimization_deadline=optimization_deadline,
     )
@@ -624,7 +630,7 @@ async def _after_lifecycle_capture(
     return None
 
 
-async def _load_rebalance_context(session: AsyncSession, *, lock: bool = False) -> dict[str, object]:
+async def _load_rebalance_context(session: AsyncSession, *, lock: bool = False, use_strategy: bool = False) -> dict[str, object]:
     asset_statement = (
         select(AssetClass)
         .where(AssetClass.is_active.is_(True))
@@ -644,6 +650,22 @@ async def _load_rebalance_context(session: AsyncSession, *, lock: bool = False) 
         holding_statement = holding_statement.with_for_update()
     holdings = list(await session.scalars(holding_statement))
 
+    settings = await session.scalar(select(Setting).limit(1))
+    strategy = read_strategy(settings) if use_strategy else None
+    normalized_targets = None
+    if strategy is not None:
+        csi = await strategy_holding(session, strategy)
+        asset_classes = [item for item in asset_classes if item.id != csi.asset_class_id]
+        holdings = [item for item in holdings if item.asset_class_id != csi.asset_class_id]
+        total = sum((item.target_weight for item in asset_classes), _ZERO)
+        if total <= _ZERO:
+            raise ServiceError(409, "STRATEGY_TARGETS_MISSING", "请为其余资产设置目标比例。")
+        normalized_targets = {
+            item.id: (item.target_weight / total).quantize(Decimal(".000000000001"))
+            for item in asset_classes
+        }
+        largest = max(asset_classes, key=lambda item: item.target_weight)
+        normalized_targets[largest.id] += Decimal(1) - sum(normalized_targets.values())
     effective_inputs, incomplete_items = await _effective_inputs_for_holdings(session, holdings)
     holding_versions = {str(holding.id): holding.version for holding in holdings}
     asset_class_targets = {str(asset_class.id): format(asset_class.target_weight, "f") for asset_class in asset_classes}
@@ -660,13 +682,14 @@ async def _load_rebalance_context(session: AsyncSession, *, lock: bool = False) 
             if holding.trade_currency != "CNY"
         },
     }
-    settings = await session.scalar(select(Setting).limit(1))
     default_constraints = {
         "allow_sell": settings.allow_sell if settings is not None else True,
         "allow_fx": settings.allow_fx if settings is not None else True,
         "tolerance": settings.default_tolerance if settings is not None else Decimal("0.02"),
     }
     return {
+        "strategy": strategy,
+        "normalized_targets": normalized_targets,
         "asset_classes": asset_classes,
         "holdings": holdings,
         "effective_inputs": effective_inputs,
@@ -797,6 +820,7 @@ def _run_engine(
     allow_fx: bool,
     optimization_deadline: float | None = None,
     minimum_contribution_cny: Decimal = Decimal("0"),
+    targets: dict[UUID, Decimal] | None = None,
 ) -> RebalanceResult:
     holdings_by_class: dict[UUID, list[Holding]] = defaultdict(list)
     for holding in holdings:
@@ -837,7 +861,7 @@ def _run_engine(
                 symbol=preferred.symbol,
                 currency=preferred.trade_currency,
                 current_value_cny=total_value,
-                target_weight=asset_class.target_weight,
+                target_weight=targets[asset_class.id] if targets is not None else asset_class.target_weight,
                 unit_price_cny=unit_price_cny,
                 lot_size=preferred.lot_size,
                 max_sell_quantity=preferred.quantity,

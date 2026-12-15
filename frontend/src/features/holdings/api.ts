@@ -1,3 +1,4 @@
+import { strategyKey } from "../strategy/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ApiError, apiRequest, jsonBody } from "../../api/client";
@@ -53,6 +54,7 @@ export function useCreateHolding() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: holdingsQueryRoot });
       void queryClient.invalidateQueries({ queryKey: portfolioAnalyticsKey });
+      void queryClient.invalidateQueries({ queryKey: strategyKey });
     },
   });
 }
@@ -66,6 +68,7 @@ export function useArchiveHolding() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: holdingsQueryRoot });
       void queryClient.invalidateQueries({ queryKey: portfolioAnalyticsKey });
+      void queryClient.invalidateQueries({ queryKey: strategyKey });
     },
   });
 }
@@ -81,6 +84,7 @@ export function useUpdateHolding() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: holdingsQueryRoot });
       void queryClient.invalidateQueries({ queryKey: portfolioAnalyticsKey });
+      void queryClient.invalidateQueries({ queryKey: strategyKey });
     },
   });
 }
@@ -97,6 +101,7 @@ export function useReplaceHolding() {
       void queryClient.invalidateQueries({ queryKey: holdingsQueryRoot });
       void queryClient.invalidateQueries({ queryKey: costAdjustmentsQueryKey(variables.holdingId) });
       void queryClient.invalidateQueries({ queryKey: portfolioAnalyticsKey });
+      void queryClient.invalidateQueries({ queryKey: strategyKey });
       void queryClient.invalidateQueries({ queryKey: marketDataQueryKey });
       void queryClient.invalidateQueries({ queryKey: snapshotsQueryRoot });
     },
@@ -154,12 +159,14 @@ export function useConfirmAdjustment<TPayload>(holdingId: string) {
       void queryClient.invalidateQueries({ queryKey: holdingsQueryRoot });
       void queryClient.invalidateQueries({ queryKey: costAdjustmentsQueryKey(holdingId) });
       void queryClient.invalidateQueries({ queryKey: portfolioAnalyticsKey });
+      void queryClient.invalidateQueries({ queryKey: strategyKey });
     },
     onError: (error) => {
       if (!isStaleCostPreview(error)) return;
       void queryClient.invalidateQueries({ queryKey: holdingsQueryRoot });
       void queryClient.invalidateQueries({ queryKey: costAdjustmentsQueryKey(holdingId) });
       void queryClient.invalidateQueries({ queryKey: portfolioAnalyticsKey });
+      void queryClient.invalidateQueries({ queryKey: strategyKey });
     },
   });
 }
