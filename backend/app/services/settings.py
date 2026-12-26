@@ -200,6 +200,8 @@ async def update_rebalance_defaults(
     payload: RebalanceDefaultsUpdate,
 ) -> RebalanceDefaultsResponse:
     setting = await _get_setting(session, lock=True)
+    if "csi_reserve_cny" in payload.model_fields_set:
+        setting.csi_reserve_cny = payload.csi_reserve_cny
     setting.rebalance_available_cny = payload.available_cny
     if "minimum_contribution_cny" in payload.model_fields_set:
         setting.rebalance_minimum_contribution_cny = payload.minimum_contribution_cny
@@ -275,6 +277,7 @@ def _general_response(setting: Setting) -> GeneralSettingsResponse:
 
 def _rebalance_defaults_response(setting: Setting) -> RebalanceDefaultsResponse:
     return RebalanceDefaultsResponse(
+        csi_reserve_cny=setting.csi_reserve_cny,
         available_cny=setting.rebalance_available_cny,
         available_usd=setting.rebalance_available_usd,
         minimum_contribution_cny=setting.rebalance_minimum_contribution_cny,

@@ -245,6 +245,8 @@ def _full_lot_bounds(
                 ),
                 Decimal("0"),
             )
+        if asset.max_buy_value_cny is not None:
+            available = min(available, asset.max_buy_value_cny)
         upper_bounds.append(
             int((available / lot_value).to_integral_value(rounding=ROUND_FLOOR))
         )
@@ -1168,7 +1170,11 @@ def optimize_discrete(
                 explored_nodes=0,
                 gap=Decimal("0"),
             )
-        if minimum_contribution_cny:
+        # Cent-sized cash allocations can make proving optimality expensive.
+        bounded_search = bool(minimum_contribution_cny) or any(
+            asset.max_buy_value_cny is not None for asset in ordered_assets
+        )
+        if bounded_search:
             contribution_deadline = monotonic() + CONTRIBUTION_SEARCH_SECONDS
             deadline = contribution_deadline if deadline is None else min(deadline, contribution_deadline)
         root_bound = continuous_relaxation(
@@ -1269,7 +1275,7 @@ def optimize_discrete(
             if timed_out or explored_nodes == NODE_BUDGET:
                 best_open_bound = min(node.bound.max_drift for _, _, node in heap)
                 gap = max(Decimal("0"), incumbent.max_drift - best_open_bound)
-                if minimum_contribution_cny:
+                if bounded_search:
                     return CertifiedPlan(incumbent, best_open_bound, gap, explored_nodes, certified=False)
                 code = "REBALANCE_OPTIMIZATION_TIMEOUT" if timed_out else "REBALANCE_OPTIMIZATION_UNCERTIFIED"
                 raise OptimizationFailure(code, explored_nodes, gap)

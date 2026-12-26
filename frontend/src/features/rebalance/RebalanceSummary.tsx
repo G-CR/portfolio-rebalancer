@@ -17,6 +17,7 @@ function netFxText(direction: RebalancePreview["result"]["net_fx_direction"], am
 
 export function RebalanceSummary({ preview }: { preview: RebalancePreview }) {
   const result = preview.result;
+  const reserving = Boolean(preview.csi_reserve);
   const minimum = result.minimum_contribution_cny ?? "0";
   const shortfall = result.contribution_shortfall_cny ?? "0";
   const before = formatPercentagePoints(result.max_drift_before, 2);
@@ -35,7 +36,7 @@ export function RebalanceSummary({ preview }: { preview: RebalancePreview }) {
     <section className={styles.summary} aria-label="再平衡方案摘要" data-feasible={result.feasible}>
       <div className={styles.summaryLead}>
         {result.feasible ? <CheckCircle2 size={21} aria-hidden="true" /> : <CircleAlert size={21} aria-hidden="true" />}
-        <div><p>{result.feasible ? "方案可执行" : "当前约束下无法完全校准"}</p><h2>建议执行 {result.trades.length} 笔交易</h2></div>
+        <div><p>{result.feasible ? "方案可执行" : "当前约束下无法完全校准"}</p><h2>{reserving && result.trades.length === 0 ? "本次无需下单" : `建议执行 ${result.trades.length} 笔交易`}</h2></div>
       </div>
       <div className={styles.summaryDetails}>
         <div className={styles.driftSummary}>
@@ -58,10 +59,10 @@ export function RebalanceSummary({ preview }: { preview: RebalancePreview }) {
           </div>
           <p className={styles.netFx}>{netFxText(result.net_fx_direction, result.net_fx_amount_cny)}</p>
           {Number(minimum) > 0 && <p className={styles.netFx}>
-            {`最低净投入 ¥${formatAmount(minimum, 2)} · 预计净投入 ¥${formatAmount(result.net_contribution_cny ?? "0", 2)}`}
+            {`${reserving ? "最低分配" : "最低净投入"} ¥${formatAmount(minimum, 2)} · ${reserving ? "预计分配（含新增预留）" : "预计净投入"} ¥${formatAmount(result.net_contribution_cny ?? "0", 2)}`}
             {Number(shortfall) > 0 ? ` · 尚差 ¥${formatAmount(shortfall, 2)}` : " · 已达到下限"}
           </p>}
-          {result.trades.length === 0 && <dl className={styles.remainingCash}>
+          {result.trades.length === 0 && !reserving && <dl className={styles.remainingCash}>
             <div><dt>剩余人民币</dt><dd>¥{formatAmount(result.remaining_cny, 0)}</dd></div>
             <div><dt>剩余美元</dt><dd>${formatAmount(result.remaining_usd, 2)}</dd></div>
           </dl>}

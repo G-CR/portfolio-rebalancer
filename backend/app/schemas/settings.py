@@ -96,6 +96,8 @@ class GeneralSettingsResponse(GeneralSettingsUpdate):
 class RebalanceDefaultsUpdate(BaseModel):
     model_config = ConfigDict(frozen=True, str_strip_whitespace=True)
 
+    # None uses normal ETF trading. Zero starts reserving from an empty balance.
+    csi_reserve_cny: DecimalString | None = Field(default=None, ge=0, max_digits=28, decimal_places=12)
     available_cny: DecimalString
     available_usd: DecimalString
     minimum_contribution_cny: DecimalString = Decimal("0")
@@ -128,6 +130,10 @@ class RebalanceDefaultsUpdate(BaseModel):
 class RebalanceDefaultsResponse(RebalanceDefaultsUpdate):
     minimum_trade_cny: DecimalString
     updated_at: datetime
+
+    @field_serializer("csi_reserve_cny")
+    def serialize_reserve(self, value: Decimal | None) -> str | None:
+        return self.serialize_decimal(value) if value is not None else None
 
     @field_serializer(
         "available_cny",

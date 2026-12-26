@@ -661,3 +661,19 @@ def test_limited_contribution_search_returns_executable_uncertified_plan(monkeyp
     assert result.contribution_shortfall_cny == 0
     assert result.remaining_cny == Decimal("50")
     assert not result.optimization_certified
+
+
+def test_reserve_search_without_minimum_returns_feasible_plan_at_deadline(monkeypatch):
+    monkeypatch.setattr("app.domain.rebalance_optimizer.CONTRIBUTION_SEARCH_SECONDS", 0)
+    assets = (
+        AssetInput("csi", "510300", "CNY", Decimal("300"), Decimal(".5"), Decimal("1"),
+                   Decimal(".01"), Decimal("0"), max_buy_value_cny=Decimal("50")),
+        _asset("us", "VOO", "USD", "400", ".5", "70", ".01"),
+    )
+    result = rebalance(
+        assets, CashInput(Decimal("100"), Decimal("0"), Decimal("7")),
+        RebalanceOptions(Decimal("0.02"), False, True),
+    )
+    assert not result.optimization_certified
+    assert 0 < sum(t.amount_cny for t in result.trades if t.symbol == "510300") <= 50
+    assert 0 <= result.net_contribution_cny <= 100

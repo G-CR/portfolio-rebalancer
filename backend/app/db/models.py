@@ -436,7 +436,9 @@ class Setting(Base):
     rebalance_minimum_contribution_cny: Mapped[Decimal] = mapped_column(
         Numeric(28, 12), nullable=False, server_default="0"
     )
-
+    # Kept only for full backup/restore of installations upgraded from V1.5.
+    valuation_strategy: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+    csi_reserve_cny: Mapped[Decimal | None] = mapped_column(MONEY_PRECISION)
 
 
 class EncryptedSecret(Base):

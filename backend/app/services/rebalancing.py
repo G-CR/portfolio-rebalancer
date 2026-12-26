@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal
 import logging
@@ -19,6 +19,7 @@ from app.domain.analytics import PositionInput, analyze_position
 from app.domain.rebalance import AssetInput, CashInput, RebalanceOptions, RebalanceResult, rebalance
 from app.domain.rebalance_optimizer import OptimizationFailure
 from app.schemas.rebalance import (
+    CsiReserveResponse,
     ProjectedWeightResponse,
     RebalancePlanCreateRequest,
     RebalancePlanResponse,
@@ -39,6 +40,7 @@ from app.services.snapshots import (
 logger = logging.getLogger(__name__)
 
 _ZERO = Decimal("0")
+_CSI_SYMBOL = "510300"
 _PREVIEW_REFRESH_TIMEOUT_SECONDS = 20
 _SESSION_REFRESH_LOCK = asyncio.Lock()
 _REFRESHED_PREVIEW_SESSIONS: set[str] = set()
@@ -174,6 +176,17 @@ def _preview_response(
     prepared: _PreparedRebalance,
     refresh_attempted: bool,
 ) -> RebalancePreviewResponse:
+    result = prepared.result
+    reserve = None
+    if payload.csi_reserve_cny is not None:
+        additional = sum((t.amount_cny for t in result.trades if t.symbol == _CSI_SYMBOL), _ZERO)
+        reserve = CsiReserveResponse(
+            existing_cny=payload.csi_reserve_cny,
+            additional_cny=additional,
+            total_cny=payload.csi_reserve_cny + additional,
+        )
+        # A cash allocation is never an ETF order, even in a reserve-only preview.
+        result = replace(result, trades=tuple(t for t in result.trades if t.symbol != _CSI_SYMBOL))
     return RebalancePreviewResponse(
         session_token=payload.session_token,
         request_token=payload.request_token,
@@ -181,7 +194,8 @@ def _preview_response(
         data_status=prepared.data_status,
         acknowledge_stale_data=payload.acknowledge_stale_data,
         refresh_attempted=refresh_attempted,
-        result=_serialize_result(prepared.result),
+        result=_serialize_result(result),
+        csi_reserve=reserve,
         input_signature=prepared.input_signature,
     )
 
@@ -210,6 +224,8 @@ async def create_rebalance_plan(
     session: AsyncSession,
     payload: RebalancePlanCreateRequest,
 ) -> tuple[RebalancePlanResponse, bool]:
+    if payload.csi_reserve_cny is not None:
+        raise ServiceError(422, "RESERVE_PREVIEW_ONLY", "现金预留仅用于测算。")
     existing = await session.scalar(
         select(RebalancePlan).where(RebalancePlan.create_idempotency_key == payload.idempotency_key)
     )
@@ -217,7 +233,7 @@ async def create_rebalance_plan(
         return (_plan_response(existing), False)
 
     preview_payload = RebalancePreviewRequest(
-        **payload.model_dump(exclude={"idempotency_key", "expected_input_signature"})
+        **payload.model_dump(exclude={"idempotency_key", "expected_input_signature", "csi_reserve_cny"})
     )
     if (
         payload.expected_input_signature is not None
@@ -258,7 +274,7 @@ async def create_rebalance_plan(
         asset_class_targets=prepared.asset_class_targets,
     )
     input_summary = {
-        **payload.model_dump(exclude={"idempotency_key", "expected_input_signature"}),
+        **payload.model_dump(exclude={"idempotency_key", "expected_input_signature", "csi_reserve_cny"}),
         "minimum_trade_cny": None,
         "holding_versions": prepared.holding_versions,
         "market_data_record_ids": prepared.market_data_record_ids,
@@ -492,6 +508,7 @@ async def _prepare_rebalance(
         asset_classes=context["asset_classes"],
         holdings=context["holdings"],
         effective_inputs=context["effective_inputs"],
+        csi_reserve_cny=payload.csi_reserve_cny,
         available_cny=payload.available_cny,
         available_usd=payload.available_usd,
         minimum_contribution_cny=payload.minimum_contribution_cny,
@@ -797,6 +814,7 @@ def _run_engine(
     allow_fx: bool,
     optimization_deadline: float | None = None,
     minimum_contribution_cny: Decimal = Decimal("0"),
+    csi_reserve_cny: Decimal | None = None,
 ) -> RebalanceResult:
     holdings_by_class: dict[UUID, list[Holding]] = defaultdict(list)
     for holding in holdings:
@@ -846,6 +864,22 @@ def _run_engine(
 
     usd_fx = effective_inputs.get("fx:USD/CNY")
     usd_cny = usd_fx.value if usd_fx is not None and usd_fx.value is not None else Decimal("1")
+    if csi_reserve_cny is not None:
+        matches = [i for i, asset in enumerate(assets) if asset.symbol == _CSI_SYMBOL and asset.currency == "CNY"]
+        if len(matches) != 1:
+            raise ServiceError(422, "CSI_HOLDING_REQUIRED", "请将 510300 设为沪深 300 的首选标的。")
+        index = matches[0]
+        csi = assets[index]
+        # Cash already set aside counts toward the target but never enters the spending budget.
+        current = csi.current_value_cny + csi_reserve_cny
+        portfolio = sum((asset.current_value_cny for asset in assets), _ZERO) + csi_reserve_cny
+        budget = available_cny + available_usd * usd_cny
+        gap = max(_ZERO, (portfolio + budget) * csi.target_weight - current)
+        assets[index] = replace(
+            csi, current_value_cny=current, unit_price_cny=Decimal("1"),
+            lot_size=Decimal("0.01"), max_sell_quantity=_ZERO, max_buy_value_cny=gap,
+        )
+        allow_sell = False
     try:
         return rebalance(
             assets,
@@ -959,6 +993,7 @@ async def preview_rebalance_with_defaults(session: AsyncSession) -> RebalancePre
     payload = RebalancePreviewRequest(
         session_token="daily-email-digest",
         request_token=uuid4().hex,
+        csi_reserve_cny=setting.csi_reserve_cny,
         available_cny=setting.rebalance_available_cny,
         available_usd=setting.rebalance_available_usd,
         minimum_contribution_cny=setting.rebalance_minimum_contribution_cny,

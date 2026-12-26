@@ -19,6 +19,11 @@
 .segmented input { position: absolute; opacity: 0; }
 .fieldGrid { display: grid; gap: var(--space-4); }
 .fieldGrid input { padding-right: 48px; }
+.reserveInputs { display: grid; gap: var(--space-3); }
+.reserveInputs > label:first-child { display: flex; align-items: center; gap: var(--space-2); cursor: pointer; }
+.reserveInputs input[type="checkbox"] { accent-color: var(--color-actual); }
+.reserveInputs input[inputmode="decimal"] { padding-right: 48px; }
+.reserveTotal, .tradeTotals .reserveTotal dd { color: var(--color-planned); }
 .switches { display: grid; border-top: 1px solid var(--color-rule); }
 .switches label { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--color-rule); cursor: pointer; }
 .switches input { margin-top: 3px; accent-color: var(--color-actual); }

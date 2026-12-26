@@ -424,6 +424,10 @@ def _validate_scalars(member: str, row: dict[str, JsonValue]) -> None:
         for field in ("default_tolerance", "minimum_trade_amount_cny", "rebalance_available_cny", "rebalance_available_usd", "rebalance_minimum_contribution_cny"):
             if _decimal(row[field]) < 0:
                 raise _Incompatible
+        if row["csi_reserve_cny"] is not None and _decimal(row["csi_reserve_cny"]) < 0:
+            raise _Incompatible
+        if row["valuation_strategy"] is not None and not isinstance(row["valuation_strategy"], dict):
+            raise _Incompatible
         if _decimal(row["default_tolerance"]) > 1:
             raise _Incompatible
         try:

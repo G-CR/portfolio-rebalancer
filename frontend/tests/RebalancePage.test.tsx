@@ -315,3 +315,40 @@ it("has no serious accessibility violations", async () => {
   const result = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
   expect(result.violations.filter((item) => item.impact === "serious" || item.impact === "critical")).toEqual([]);
 });
+
+it("keeps existing CSI cash separate from new cash and ETF orders", async () => {
+  let submitted: Record<string, unknown> = {};
+  renderWithProviders(<RebalancePage />, {
+    handlers: [
+      http.get("/api/holdings", () => HttpResponse.json([
+        { ...holdingFixture, symbol: "510300", is_rebalance_preferred: true, trade_currency: "CNY" },
+      ])),
+      http.get("/api/settings/rebalance-defaults", () => HttpResponse.json({
+        ...rebalanceDefaultsFixture, csi_reserve_cny: "5000", available_cny: "20000",
+      })),
+      http.get("/api/rebalance/preview-jobs/latest", () => HttpResponse.json(restorableJob("succeeded", true))),
+      http.put("/api/settings/rebalance-defaults", async ({ request }) => HttpResponse.json(await request.json())),
+      http.post("/api/rebalance/preview-jobs", async ({ request }) => {
+        submitted = await request.json() as Record<string, unknown>;
+        return HttpResponse.json({
+          ...succeededPreviewJob(),
+          result: {
+            ...rebalancePreviewFixture,
+            csi_reserve: { existing_cny: "5000", additional_cny: "8000", total_cny: "13000" },
+            result: { ...rebalancePreviewFixture.result, trades: [] },
+          },
+        });
+      }),
+    ],
+  });
+  const user = userEvent.setup();
+  expect(await screen.findByLabelText("沪深 300 已预留现金")).toHaveValue("5000");
+  expect(screen.getByLabelText("本次新增人民币")).toHaveValue("20000");
+  await user.click(await screen.findByRole("button", { name: "开始测算" }));
+  expect(await screen.findByText("¥13,000.00")).toBeInTheDocument();
+  expect(submitted).toMatchObject({ csi_reserve_cny: "5000", available_cny: "20000" });
+  expect(screen.getByRole("row", { name: "510300 预留" })).toHaveTextContent("8,000.00");
+  expect(screen.getByText("本次无需下单")).toBeInTheDocument();
+  await user.click(screen.getByRole("checkbox", { name: "暂缓买入沪深 300" }));
+  expect(screen.queryByLabelText("沪深 300 已预留现金")).not.toBeInTheDocument();
+});

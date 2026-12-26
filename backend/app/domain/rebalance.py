@@ -91,6 +91,7 @@ class AssetInput:
     unit_price_cny: Decimal
     lot_size: Decimal
     max_sell_quantity: Decimal
+    max_buy_value_cny: Decimal | None = None
 
     def __post_init__(self) -> None:
         if not self.asset_class_id:
@@ -106,6 +107,8 @@ class AssetInput:
         _require_positive("unit_price_cny", self.unit_price_cny)
         _require_positive("lot_size", self.lot_size)
         _require_nonnegative("max_sell_quantity", self.max_sell_quantity)
+        if self.max_buy_value_cny is not None:
+            _require_nonnegative("max_buy_value_cny", self.max_buy_value_cny)
 
 
 @dataclass(frozen=True)

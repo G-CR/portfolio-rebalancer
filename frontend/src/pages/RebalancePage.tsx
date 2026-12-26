@@ -15,6 +15,8 @@ import { TradeSuggestions } from "../features/rebalance/TradeSuggestions";
 import styles from "../features/rebalance/Rebalance.module.css";
 
 const initialForm: RebalanceFormState = {
+  reserveEnabled: false,
+  reserveCny: "0",
   availableCny: "0",
   availableUsd: "0",
   minimumContributionCny: "0",
@@ -43,6 +45,7 @@ function percentFromRatio(value: string) {
 
 function defaultsPayloadFor(form: RebalanceFormState): RebalanceDefaultsUpdate {
   return {
+    csi_reserve_cny: form.reserveEnabled ? form.reserveCny || "0" : null,
     available_cny: form.availableCny || "0",
     available_usd: form.availableUsd || "0",
     minimum_contribution_cny: form.minimumContributionCny || "0",
@@ -56,18 +59,15 @@ function payloadFor(form: RebalanceFormState, sessionToken: string): RebalancePr
   return {
     session_token: sessionToken,
     request_token: token("preview"),
-    available_cny: form.availableCny || "0",
-    available_usd: form.availableUsd || "0",
-    minimum_contribution_cny: form.minimumContributionCny || "0",
-    allow_sell: form.allowSell,
-    allow_fx: form.allowFx,
-    tolerance: ratioFromPercent(form.tolerance),
+    ...defaultsPayloadFor(form),
     acknowledge_stale_data: form.acknowledgeStaleData,
   };
 }
 
 function formFromPreviewPayload(payload: RebalancePreviewPayload): RebalanceFormState {
   return {
+    reserveEnabled: payload.csi_reserve_cny != null,
+    reserveCny: payload.csi_reserve_cny ?? "0",
     availableCny: payload.available_cny,
     availableUsd: payload.available_usd,
     minimumContributionCny: payload.minimum_contribution_cny ?? "0",
@@ -131,6 +131,12 @@ export function RebalancePage() {
     setRestoreHandled(true);
     const job = latestPreviewJob.data;
     if (hasSubmitted.current || !job) return;
+    // Ignore a pre-upgrade preview or a preview from different saved cash settings.
+    if (defaults.data && (job.payload?.csi_reserve_cny != null || defaults.data.csi_reserve_cny != null)) {
+      const previous = job.payload?.csi_reserve_cny;
+      const saved = defaults.data.csi_reserve_cny;
+      if (previous == null || saved == null || Number(previous) !== Number(saved)) return;
+    }
     if (job.payload) {
       sessionToken.current = job.payload.session_token;
       setForm(formFromPreviewPayload(job.payload));
@@ -144,7 +150,7 @@ export function RebalancePage() {
       restoredJobId.current = job.id;
       setPreviewJobId(job.id);
     }
-  }, [defaultsReady, latestPreviewJob.data, latestPreviewJob.isError, latestPreviewJob.isFetching]);
+  }, [defaultsReady, defaults.data, latestPreviewJob.data, latestPreviewJob.isError, latestPreviewJob.isFetching]);
 
   useEffect(() => {
     const job = previewJob.data;
@@ -168,6 +174,8 @@ export function RebalancePage() {
     defaultsHydrated.current = true;
     if (defaults.data) {
       setForm({
+        reserveEnabled: defaults.data.csi_reserve_cny != null,
+        reserveCny: defaults.data.csi_reserve_cny ?? "0",
         availableCny: defaults.data.available_cny,
         availableUsd: defaults.data.available_usd,
         minimumContributionCny: defaults.data.minimum_contribution_cny ?? "0",
@@ -233,7 +241,7 @@ export function RebalancePage() {
       </header>
       <div className={styles.workspace}>
         {!defaultsReady ? <div className={styles.defaultsLoading} role="status"><RefreshCw size={18} aria-hidden="true" />正在载入上次使用的资金与约束</div> : <>
-          <RebalanceInputs value={form} pending={submitting || preview.isPending || previewJob.isFetching || Boolean(previewJobId) || saveDefaults.isPending} disabled={!restoreHandled} hasPreview={Boolean(currentPreview)} onChange={(next) => { setForm(next); setIsDirty(Boolean(currentPreview)); }} onSubmit={() => void runPreview()} />
+          <RebalanceInputs showReserve={form.reserveEnabled || holdings.data?.some((item) => item.symbol === "510300" && item.is_rebalance_preferred)} value={form} pending={submitting || preview.isPending || previewJob.isFetching || Boolean(previewJobId) || saveDefaults.isPending} disabled={!restoreHandled} hasPreview={Boolean(currentPreview)} onChange={(next) => { setForm(next); setIsDirty(Boolean(currentPreview)); }} onSubmit={() => void runPreview()} />
           <main className={styles.results}>
           {defaults.isError ? <p className={styles.defaultsWarning}>默认配置载入失败，当前使用内置默认值。</p> : null}
           {defaultsWarning ? <p className={styles.defaultsWarning}>{defaultsWarning}</p> : null}
@@ -252,7 +260,7 @@ export function RebalancePage() {
             {currentPreview.data_status === "stale" ? <div className={styles.dataWarning}><AlertTriangle size={16} aria-hidden="true" />本方案使用了已确认的过期行情数据。</div> : null}
             <RebalanceSummary preview={currentPreview} />
             <ProjectedAllocation preview={currentPreview} assetClasses={assetClasses.data ?? []} tolerance={displayedTolerance} />
-            <TradeSuggestions trades={currentPreview.result.trades} holdingNames={holdingNames} remaining={{ cny: currentPreview.result.remaining_cny, usd: currentPreview.result.remaining_usd }} />
+            <TradeSuggestions reserve={currentPreview.csi_reserve} trades={currentPreview.result.trades} holdingNames={holdingNames} remaining={{ cny: currentPreview.result.remaining_cny, usd: currentPreview.result.remaining_usd }} />
           </> : null}
           </main>
         </>}

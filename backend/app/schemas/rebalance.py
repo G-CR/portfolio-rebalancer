@@ -29,6 +29,8 @@ class RebalancePreviewRequest(BaseModel):
 
     session_token: str
     request_token: str
+    # None uses normal ETF trading. Zero starts reserving from an empty balance.
+    csi_reserve_cny: DecimalString | None = Field(default=None, ge=0, max_digits=28, decimal_places=12)
     available_cny: DecimalString
     available_usd: DecimalString
     allow_sell: bool | None = None
@@ -154,6 +156,12 @@ class RebalanceResultResponse(BaseModel):
     trades: tuple[TradeSuggestionResponse, ...]
 
 
+class CsiReserveResponse(BaseModel):
+    existing_cny: DecimalString
+    additional_cny: DecimalString
+    total_cny: DecimalString
+
+
 class RebalancePreviewResponse(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -165,6 +173,7 @@ class RebalancePreviewResponse(BaseModel):
     refresh_attempted: bool
     result: RebalanceResultResponse
     input_signature: str | None = None
+    csi_reserve: CsiReserveResponse | None = None
 
 
 RebalancePreviewJobStatus = Literal[

@@ -325,6 +325,7 @@ export interface ConfirmAdjustmentRequest<TPayload> {
 export type RebalanceDataStatus = "valid" | "stale" | "manual";
 
 export interface RebalancePreviewPayload {
+  csi_reserve_cny?: DecimalString | null;
   minimum_contribution_cny?: DecimalString;
   session_token: string;
   request_token: string;
@@ -376,7 +377,14 @@ export interface RebalanceResult {
   trades: RebalanceTradeSuggestion[];
 }
 
+export interface CsiReserve {
+  existing_cny: DecimalString;
+  additional_cny: DecimalString;
+  total_cny: DecimalString;
+}
+
 export interface RebalancePreview {
+  csi_reserve?: CsiReserve | null;
   session_token: string;
   request_token: string;
   status: "ok";
@@ -473,6 +481,7 @@ export interface GeneralSettingsUpdate {
 }
 
 export interface RebalanceDefaults {
+  csi_reserve_cny?: DecimalString | null;
   minimum_contribution_cny?: DecimalString;
   available_cny: DecimalString;
   available_usd: DecimalString;
@@ -484,6 +493,7 @@ export interface RebalanceDefaults {
 }
 
 export interface RebalanceDefaultsUpdate {
+  csi_reserve_cny?: DecimalString | null;
   minimum_contribution_cny?: DecimalString;
   available_cny: DecimalString;
   available_usd: DecimalString;

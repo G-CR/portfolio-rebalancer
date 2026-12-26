@@ -177,18 +177,29 @@ def build_digest_html(
                     '<p style="font-size:13px;margin:12px 0 0;">'
                     f'预计卖出金额 ¥{_money(sell_total)}</p>'
                 )
+        reserve = rebalance.csi_reserve
+        if reserve is not None:
+            rebalance_html += (
+                '<p style="margin:12px 0;line-height:1.7;">'
+                f'沪深 300 · 本次预留 ¥{_money(reserve.additional_cny)}<br>'
+                f'已有 ¥{_money(reserve.existing_cny)} · 调整后共留 ¥{_money(reserve.total_cny)}</p>'
+            )
         if Decimal(result.minimum_contribution_cny) > 0:
+            minimum_label = "最低分配金额" if reserve else "最低净投入"
+            net_label = "预计分配（含新增预留）" if reserve else "预计净投入"
             progress = (
                 f'尚差 ¥{_money(result.contribution_shortfall_cny)}'
                 if Decimal(result.contribution_shortfall_cny) > 0 else '已达下限'
             )
             rebalance_html += (
                 '<p style="margin:14px 0;font-size:13px;line-height:1.7;">'
-                f'最低净投入 ¥{_money(result.minimum_contribution_cny)}<br>'
-                f'预计净投入 ¥{_money(result.net_contribution_cny)} · {progress}'
+                f'{minimum_label} ¥{_money(result.minimum_contribution_cny)}<br>'
+                f'{net_label} ¥{_money(result.net_contribution_cny)} · {progress}'
                 + ('' if result.optimization_certified else ' · 尚未确认最优性')
                 + '</p>'
             )
+        elif reserve is not None and not result.optimization_certified:
+            rebalance_html += '<p style="font-size:13px;">方案可供参考，尚未确认最优性。</p>'
         if result.trades:
             rebalance_html += '</div>'
             trade_rows = []

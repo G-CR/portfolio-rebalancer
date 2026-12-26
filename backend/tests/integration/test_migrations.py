@@ -646,7 +646,7 @@ async def test_downgrade_0003_refuses_duplicate_holding_identity_without_changes
         state = await _holding_migration_state()
         rows = {row["id"]: row for row in state["rows"]}
 
-        assert state["revision"] == "20261121_0013"
+        assert state["revision"] == "20261226_0015"
         assert "uq_holdings_active_symbol_account_name" in state["indexes"]
         assert "uq_holdings_symbol_account_name" not in state["constraints"]
         assert rows[archived_id] == {
@@ -736,7 +736,7 @@ async def test_downgrade_0003_restores_global_identity_constraint_for_compatible
         await _run_alembic_upgrade("head")
 
     restored_state = await _holding_migration_state()
-    assert restored_state["revision"] == "20261121_0013"
+    assert restored_state["revision"] == "20261226_0015"
 
 
 async def test_fx_attribution_drop_recomputes_snapshot_reference_cost(
@@ -864,4 +864,34 @@ async def test_fx_attribution_drop_recomputes_snapshot_reference_cost(
         async with MigrationSessionFactory() as session:
             await session.execute(text("TRUNCATE TABLE snapshots CASCADE"))
             await session.commit()
+        await _run_alembic_upgrade("head")
+
+
+async def test_upgrade_preserves_only_csi_cash_and_repo_principal(_reset_database) -> None:
+    async with MigrationSessionFactory() as session:
+        holding = Holding(
+            asset_class=AssetClass(name="沪深 300", target_weight=Decimal("1"), display_order=1),
+            symbol="510300", name="沪深 300 ETF", market="SSE", account_name="Brokerage",
+            trade_currency="CNY", quantity=Decimal("100"), average_cost_price=Decimal("4"),
+            lot_size=Decimal("100"), quantity_precision=0, is_rebalance_preferred=True,
+        )
+        session.add(holding)
+        await session.flush()
+        session.add(Setting(
+            refresh_hour=9, refresh_minute=30, provider_priority=[], default_tolerance=Decimal("0.05"),
+            minimum_trade_amount_cny=Decimal("0"), rebalance_available_cny=Decimal("2000"),
+            valuation_strategy={
+                "holding_id": str(holding.id), "csi_cash": "3000.50", "csi_repo": "2000",
+                "rebalance_cny": "999", "rebalance_usd": "88",
+            },
+        ))
+        await session.commit()
+    try:
+        await _run_alembic_downgrade("20261215_0014")
+        await _run_alembic_upgrade("head")
+        async with MigrationSessionFactory() as session:
+            setting = await session.get(Setting, DEFAULT_SETTINGS_ID)
+            assert setting.csi_reserve_cny == Decimal("5000.50")
+            assert setting.rebalance_available_cny == Decimal("2000")
+    finally:
         await _run_alembic_upgrade("head")

@@ -18,6 +18,7 @@ async def test_rebalance_defaults_round_trip_and_share_general_constraints(
     assert initial.status_code == 200, initial.text
     assert initial.json() | {"updated_at": None} == {
         "available_cny": "0",
+        "csi_reserve_cny": None,
         "available_usd": "0",
         "tolerance": "0.02",
         "minimum_trade_cny": "675",
