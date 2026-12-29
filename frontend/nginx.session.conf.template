@@ -8,19 +8,18 @@ server {
     root /usr/share/nginx/html;
     index index.html;
 
+    # Nginx's basic auth module retains WWW-Authenticate even after an error_page
+    # converts 401 to 403. Proxy the internal verifier and hide that header.
     location = /api/auth/login {
         if ($http_origin != "__PORTFOLIO_PUBLIC_ORIGIN__") { return 403; }
         limit_req zone=portfolio_login burst=6 nodelay;
         limit_req_status 429;
-        auth_basic "Portfolio";
-        auth_basic_user_file /etc/nginx/.htpasswd;
-        error_page 401 =403 @login_denied;
-        proxy_pass http://api:8000;
+        proxy_pass http://127.0.0.1:8091;
         proxy_set_header Host $host;
-        proxy_set_header Authorization "";
-        proxy_set_header X-Portfolio-Login-Proof "__PORTFOLIO_PROXY_KEY__";
-        proxy_set_header X-Portfolio-Verified-User $remote_user;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Authorization $http_authorization;
+        proxy_set_header X-Portfolio-Login-Proof "";
+        proxy_set_header X-Portfolio-Verified-User "";
+        proxy_hide_header WWW-Authenticate;
         add_header Cache-Control no-store always;
     }
 
@@ -28,23 +27,13 @@ server {
         if ($http_origin != "__PORTFOLIO_PUBLIC_ORIGIN__") { return 403; }
         limit_req zone=portfolio_login burst=6 nodelay;
         limit_req_status 429;
-        auth_basic "Portfolio";
-        auth_basic_user_file /etc/nginx/.htpasswd;
-        error_page 401 =403 @login_denied;
-        proxy_pass http://api:8000;
+        proxy_pass http://127.0.0.1:8091;
         proxy_set_header Host $host;
-        proxy_set_header Authorization "";
-        proxy_set_header X-Portfolio-Login-Proof "__PORTFOLIO_PROXY_KEY__";
-        proxy_set_header X-Portfolio-Verified-User $remote_user;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Authorization $http_authorization;
+        proxy_set_header X-Portfolio-Login-Proof "";
+        proxy_set_header X-Portfolio-Verified-User "";
+        proxy_hide_header WWW-Authenticate;
         add_header Cache-Control no-store always;
-    }
-
-    location @login_denied {
-        auth_basic off;
-        default_type application/json;
-        add_header Cache-Control no-store always;
-        return 403 '{"detail":{"code":"INVALID_CREDENTIALS","message":"用户名或密码不正确。"}}';
     }
 
     location = /api/auth/session {
@@ -99,4 +88,29 @@ server {
         try_files $uri $uri/ /index.html;
         add_header Cache-Control "no-cache" always;
     }
+}
+
+# Loopback-only credential verifier. It is never bound to the container network.
+server {
+    listen 127.0.0.1:8091;
+    server_name localhost;
+    auth_basic "Portfolio";
+    auth_basic_user_file /etc/nginx/.htpasswd;
+    error_page 401 =403 @login_denied;
+
+    location ~ ^/api/auth/(login|reauthenticate)$ {
+        if ($http_origin != "__PORTFOLIO_PUBLIC_ORIGIN__") { return 403; }
+        proxy_pass http://api:8000;
+        proxy_set_header Host $host;
+        proxy_set_header Authorization "";
+        proxy_set_header X-Portfolio-Login-Proof "__PORTFOLIO_PROXY_KEY__";
+        proxy_set_header X-Portfolio-Verified-User $remote_user;
+    }
+    location @login_denied {
+        auth_basic off;
+        default_type application/json;
+        add_header Cache-Control no-store always;
+        return 403 '{"detail":{"code":"INVALID_CREDENTIALS","message":"用户名或密码不正确。"}}';
+    }
+    location / { return 404; }
 }

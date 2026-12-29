@@ -4,7 +4,7 @@
 
 ## 认证边界
 - 正常 SPA 先 GET /api/auth/session，验证前不渲染私人业务页。A+ 登录表单支持浏览器用户名/密码自动填充。
-- Nginx 仅在 POST /api/auth/login 与 /api/auth/reauthenticate 验证原 Basic 凭据，限制请求频率。错误凭据返回普通 403 JSON，不弹浏览器 Basic 对话框。代理关闭向后端转发原 Authorization，注入已验证用户名和部署专用高熵证明。其他路径清除这些头，避免客户端伪造。
+- Nginx 仅在 POST /api/auth/login 与 /api/auth/reauthenticate 验证原 Basic 凭据，限制请求频率。错误凭据由仅监听容器 loopback 的验证器转成 403 JSON，外层反代隐藏 WWW-Authenticate，避免浏览器 Basic 对话框。代理关闭向后端转发原 Authorization，注入已验证用户名和部署专用高熵证明。其他路径清除这些头，避免客户端伪造。
 - API 仅凭正确网关证明签发安全随机会话；数据库只保存令牌 SHA-256 摘要及过期/最近验证时间。独立 SQLite 放在 NAS 专用持久目录，不纳入投资数据库或备份恢复。
 - 安全 Cookie 为 host-only __Host-portfolio-session、Secure、HttpOnly、SameSite=Strict，期限 7 天或记住设备 30 天。退出立即撤销。所有状态变更要求精确 HTTPS 公网 Origin；其他 API 既受 Nginx auth_request，又受 API 会话验证。认证关闭时网关校验失败，不会放行。
 - 备份导出、下载、恢复、删除及敏感设置/邮件变更，需要最近十分钟内验证密码。过期不执行原操作，前端要求重新验证后手动重试。
