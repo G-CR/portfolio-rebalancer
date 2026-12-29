@@ -20,7 +20,7 @@ def app_for(tmp_path, now, enabled=True):
     return app
 
 def headers(origin=ORIGIN):
-    return {"Origin":origin,"X-Portfolio-Login-Proof":KEY,"X-Portfolio-Verified-User":"owner"}
+    return {"Origin":origin,"X-Portfolio-Login-Proof":KEY,"X-Portfolio-Verified-User":"owner","Authorization":"Basic b3duZXI6b2xkLXBhc3N3b3Jk"}
 
 def test_private_api_is_denied_without_cookie_and_forged_header(tmp_path):
     now=[1000]
@@ -69,3 +69,47 @@ def test_verify_fails_closed_when_auth_disabled(tmp_path):
         assert c.get("/api/auth/session").json()=={"enabled":False,"authenticated":True}
         assert c.get("/api/auth/verify").status_code==503
         assert c.post("/api/auth/login",json={"remember":False},headers=headers()).status_code==503
+
+def test_password_change_checks_current_password_and_revokes_all_devices(tmp_path):
+    import base64
+    now=[1000]
+    app=app_for(tmp_path,now)
+    def auth(password, verified=True):
+        h=headers()
+        h["Authorization"]="Basic "+base64.b64encode(("owner:"+password).encode()).decode()
+        if not verified: h.pop("X-Portfolio-Verified-User")
+        return h
+    def change(client, current, new, verified=True):
+        return client.post("/api/auth/password",headers=auth(current,verified),json={"new_password":new,"confirm_password":new})
+    with TestClient(app,base_url=ORIGIN) as a, TestClient(app,base_url=ORIGIN) as b:
+        assert change(a,"old-password","New-password-123").status_code==401
+        assert a.post("/api/auth/login",headers=auth("old-password"),json={}).status_code==200
+        assert b.post("/api/auth/login",headers=auth("old-password"),json={}).status_code==200
+        assert change(a,"wrong","New-password-123",False).status_code==403
+        assert change(a,"old-password","short").status_code==400
+        assert a.post("/api/auth/password",headers=auth("old-password"),json={"new_password":"New-password-123","confirm_password":"different-password"}).status_code==400
+        assert a.post("/api/auth/password",headers=auth("old-password")|{"Origin":"https://evil.example.test"},json={"new_password":"New-password-123","confirm_password":"New-password-123"}).status_code==403
+        token=b.cookies[COOKIE_NAME]
+        assert change(a,"old-password","New-password-123").status_code==204
+        assert a.get("/api/holdings").status_code==401
+        assert b.get("/api/holdings").status_code==401
+        assert b.post("/api/auth/login",headers=auth("old-password"),json={}).status_code==403
+        assert b.post("/api/auth/login",headers=auth("New-password-123",False),json={}).status_code==200
+        assert b.post("/api/auth/reauthenticate",headers=auth("old-password")).status_code==403
+        assert b.post("/api/auth/reauthenticate",headers=auth("New-password-123",False)).status_code==200
+        assert change(b,"New-password-123","Next-password-456",False).status_code==204
+    with TestClient(app_for(tmp_path,now),base_url=ORIGIN) as c:
+        assert c.post("/api/auth/login",headers=auth("New-password-123",False),json={}).status_code==403
+        assert c.post("/api/auth/login",headers=auth("Next-password-456",False),json={}).status_code==200
+        assert c.post("/api/auth/login",headers={"Origin":ORIGIN,"Authorization":auth("Next-password-456",False)["Authorization"]},json={}).status_code==403
+
+def test_administrator_recovery_revokes_sessions_and_preserves_owner(tmp_path):
+    import base64
+    from app.core.auth import SessionStore
+    with TestClient(app_for(tmp_path,[1000]),base_url=ORIGIN) as c:
+        assert c.post("/api/auth/login",headers=headers(),json={}).status_code==200
+        SessionStore(tmp_path / "sessions.sqlite3").reset_password("owner","Admin-recovery-123")
+        assert c.get("/api/holdings").status_code==401
+        assert c.post("/api/auth/login",headers=headers(),json={}).status_code==403
+        h={"Origin":ORIGIN,"X-Portfolio-Login-Proof":KEY,"Authorization":"Basic "+base64.b64encode(b"owner:Admin-recovery-123").decode()}
+        assert c.post("/api/auth/login",headers=h,json={}).status_code==200

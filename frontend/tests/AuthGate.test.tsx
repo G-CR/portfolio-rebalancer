@@ -45,3 +45,37 @@ it("when a protected request expires, the login screen replaces private content"
   await waitFor(()=>expect(screen.queryByText("私有持仓")).not.toBeInTheDocument());
   expect(screen.getByRole("heading",{name:"欢迎回来"})).toBeInTheDocument();
 });
+
+it("opens password change, verifies fields and returns to login after success",async()=>{
+  const user=userEvent.setup();
+  let authenticated=true;
+  let calls=0;
+  function Account(){
+    const auth=useAuth();
+    return <button onClick={auth.changePassword}>修改密码</button>;
+  }
+  renderWithProviders(<AuthGate><Account/></AuthGate>,{handlers:[
+    http.get("/api/auth/session",()=>HttpResponse.json({enabled:true,authenticated})),
+    http.post("/api/auth/password",async({request})=>{
+      calls++;
+      expect(request.headers.get("Authorization")).toBe("Basic dGVzdC1vd25lcjp0ZXN0LXBhc3M=");
+      expect(await request.json()).toEqual({new_password:"Test-new-password",confirm_password:"Test-new-password"});
+      authenticated=false;
+      return new HttpResponse(null,{status:204});
+    })
+  ]});
+  await user.click(await screen.findByRole("button",{name:"修改密码"}));
+  await user.type(screen.getByLabelText("用户名"),"test-owner");
+  await user.type(screen.getByLabelText("当前密码"),"test-pass");
+  await user.type(screen.getByLabelText("新密码",{exact:true}),"Test-new-password");
+  await user.type(screen.getByLabelText("确认新密码"),"Wrong-new-password");
+  await user.click(screen.getByRole("button",{name:"保存新密码"}));
+  expect(await screen.findByRole("alert")).toHaveTextContent("两次输入的新密码不一致");
+  expect(calls).toBe(0);
+  await user.clear(screen.getByLabelText("确认新密码"));
+  await user.type(screen.getByLabelText("确认新密码"),"Test-new-password");
+  await user.click(screen.getByRole("button",{name:"保存新密码"}));
+  await screen.findByRole("heading",{name:"欢迎回来"});
+  expect(screen.getByRole("status")).toHaveTextContent("密码已修改");
+  expect(calls).toBe(1);
+});

@@ -1,4 +1,4 @@
-import { ChartPie, LogOut, Menu, RefreshCw, X } from "lucide-react";
+import { ChartPie, KeyRound, LogOut, Menu, RefreshCw, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 
@@ -245,6 +245,7 @@ export function AppShell() {
             <RefreshCw size={16} aria-hidden="true" />
             <span>{refreshMarketData.isPending ? "正在刷新" : "刷新"}</span>
           </button>
+          {auth.enabled&&<button className={styles.commandButton} type="button" aria-label="修改密码" title="修改密码" disabled={auth.busy} onClick={auth.changePassword}><KeyRound size={16} aria-hidden="true"/><span>修改密码</span></button>}
           {auth.enabled&&<button className={styles.commandButton} type="button" aria-label="退出登录" title="退出登录" disabled={auth.busy} onClick={()=>void auth.logout()}><LogOut size={16} aria-hidden="true"/><span>退出</span></button>}
         </div>
         {refreshFailed ? (

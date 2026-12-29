@@ -63,8 +63,26 @@ s,h,b=req("/api/backups/restore","POST",cookie=cookie,origin=ORIGIN,body={})
 assert s==403 and json.loads(b)["detail"]["code"]=="REAUTH_REQUIRED"
 assert req("/api/auth/reauthenticate","POST",cookie=cookie,origin=ORIGIN,auth="test-owner:test-password")[0]==200
 assert req("/api/backups/restore","POST",cookie=cookie,origin=ORIGIN,body={})[0]==200
-assert req("/api/auth/logout","POST",cookie=cookie,origin=ORIGIN)[0]==204
+# Make room in the production rate limiter before exercising rotation.
+time.sleep(21)
+s,h,b=req("/api/auth/login","POST",auth="test-owner:test-password",origin=ORIGIN,body={})
+assert s==200, s
+second=h["set-cookie"].split(";",1)[0]
+data={"new_password":"Changed-test-password-123","confirm_password":"Changed-test-password-123"}
+assert req("/api/auth/password","POST",cookie=cookie,auth="test-owner:wrong",origin=ORIGIN,body=data)[0]==403
+assert req("/api/auth/password","POST",cookie=cookie,auth="test-owner:test-password",origin=ORIGIN,body=data)[0]==204
 assert req("/api/holdings",cookie=cookie)[0]==401
+assert req("/api/holdings",cookie=second)[0]==401
+time.sleep(21)
+s,h,b=req("/api/auth/login","POST",auth="test-owner:test-password",origin=ORIGIN,body={})
+assert s==403 and "www-authenticate" not in h
+s,h,b=req("/api/auth/login","POST",auth="test-owner:Changed-test-password-123",origin=ORIGIN,body={})
+assert s==200 and "www-authenticate" not in h, (s,b[:200])
+changed=h["set-cookie"].split(";",1)[0]
+assert req("/api/holdings",cookie=changed)[0]==200
+assert req("/api/auth/reauthenticate","POST",cookie=changed,origin=ORIGIN,auth="test-owner:Changed-test-password-123")[0]==200
+assert req("/api/auth/logout","POST",cookie=changed,origin=ORIGIN)[0]==204
+assert req("/api/holdings",cookie=changed)[0]==401
 print("ISOLATED_GATEWAY_TEST_OK")
 '''
 
