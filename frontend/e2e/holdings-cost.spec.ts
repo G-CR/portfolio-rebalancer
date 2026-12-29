@@ -227,3 +227,20 @@ test("holding search matches symbols and accounts and can be cleared", async ({ 
   await page.getByRole("button", { name: "清除搜索" }).click();
   await expect(page.getByRole("button", { name: /追加买入 / })).toHaveCount(2);
 });
+
+test("floating help in the scrollable purchase drawer is not clipped and Escape closes only the help",async({page})=>{
+  await seedPortfolio(page);
+  await page.setViewportSize({width:1024,height:768});
+  await page.goto("/holdings");
+  await page.getByRole("button",{name:"追加买入 SPY"}).click();
+  const drawer=page.getByRole("dialog",{name:"追加买入 SPY"});
+  const help=drawer.getByRole("button",{name:"成交与成本填报说明",exact:true});
+  await help.scrollIntoViewIfNeeded();
+  await help.hover();
+  const tip=drawer.getByRole("tooltip");
+  await expect(tip).toBeVisible();
+  await expect(tip).toBeInViewport({ratio:1});
+  await page.keyboard.press("Escape");
+  await expect(tip).toBeHidden();
+  await expect(drawer).toBeVisible();
+});

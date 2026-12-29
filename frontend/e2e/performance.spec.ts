@@ -144,24 +144,58 @@ test("unified analysis keeps holdings and the calendar available under one navig
   await page.screenshot({path:testInfo.outputPath("unified-holdings-desktop.png"),fullPage:true,animations:"disabled"});
 });
 
-test("calculation details stay collapsed until requested on mobile and preserve the data warnings", async ({page}) => {
+test("calculation help appears on hover and disappears on mouse leave without reflow", async ({page},testInfo) => {
   await page.clock.install({time:new Date("2026-12-29T07:00:00Z")});
-  await page.setViewportSize({width:390,height:844});
+  await page.setViewportSize({width:1440,height:900});
   await seedPortfolio(page);
   await page.route("**/api/performance**", route=>route.fulfill({json:report}));
   await page.goto("/performance");
-  const help=page.locator("details").filter({has:page.locator("summary", {hasText:"按持仓账面盈亏计算"})});
-  const text=help.getByText("不等于实际赚取的交易利润", {exact:false});
-  await expect(help.locator("summary")).toBeVisible();
+  const help=page.getByRole("button",{name:"按持仓账面盈亏计算",exact:true});
+  await expect(help).toBeVisible();
+  const text=page.getByText("不等于实际赚取的交易利润",{exact:false});
   await expect(text).toBeHidden();
   await expect(page.getByRole("button",{name:/2026-12-05 .*缺/})).toBeVisible();
-  await help.locator("summary").click();
+  await help.scrollIntoViewIfNeeded();
+  const height=await page.evaluate(()=>document.documentElement.scrollHeight);
+  await help.hover();
   await expect(text).toBeVisible();
-  await expect(help).toHaveAttribute("open","");
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
-  await help.locator("summary").focus();
-  await page.keyboard.press("Enter");
+  const tip=page.getByRole("tooltip");
+  await expect(tip).toBeInViewport({ratio:1});
+  expect(await page.evaluate(()=>document.documentElement.scrollHeight)).toBe(height);
+  await page.screenshot({path:testInfo.outputPath("hover-help.png"),animations:"disabled"});
+  await page.mouse.move(5,5);
+  await expect(text).toBeHidden();
+  await help.hover();
+  await expect(text).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(text).toBeHidden();
   await page.getByRole("button",{name:"持仓盈亏",exact:true}).click();
-  await expect(help.locator("summary")).toBeVisible();
+  await expect(help).toBeVisible();
+});
+
+test.describe("touch help",()=>{
+  test.use({hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
+  test("tap opens the floating help and tapping outside closes it",async({page},testInfo)=>{
+    await seedPortfolio(page);
+    await page.route("**/api/performance**",route=>route.fulfill({json:report}));
+    await page.goto("/performance");
+    const help=page.getByRole("button",{name:"按持仓账面盈亏计算",exact:true});
+    const text=page.getByText("不等于实际赚取的交易利润",{exact:false});
+    await expect(text).toBeHidden();
+    await help.scrollIntoViewIfNeeded();
+    const height=await page.evaluate(()=>document.documentElement.scrollHeight);
+    await help.tap();
+    await expect(text).toBeVisible();
+    const tip=page.getByRole("tooltip");
+    await expect(tip).toBeInViewport({ratio:1});
+    expect(await page.evaluate(()=>document.documentElement.scrollHeight)).toBe(height);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+    await page.screenshot({path:testInfo.outputPath("touch-help.png"),animations:"disabled"});
+    await help.tap();
+    await expect(text).toBeHidden();
+    await help.tap();
+    await expect(text).toBeVisible();
+    await page.touchscreen.tap(5,5);
+    await expect(text).toBeHidden();
+  });
 });

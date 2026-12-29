@@ -1,38 +1,57 @@
-.details {
-  min-width: 0;
-  max-width: 100%;
-  color: var(--color-muted);
-  font-size: 12px;
-  line-height: 1.6;
-}
-.details > .trigger {
+.help {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   width: fit-content;
   max-width: 100%;
-  min-height: 36px;
-  padding: 5px 2px;
-  list-style: none;
-  cursor: pointer;
-  border-radius: 6px;
+  min-width: 0;
   color: var(--color-muted);
-  font-weight: 600;
+  font-size: 12px;
+  line-height: 1.5;
 }
-.trigger::-webkit-details-marker { display: none; }
-.trigger:hover { color: var(--color-actual); }
-.trigger svg { flex: 0 0 auto; }
-.details[open] > .trigger .chevron { transform: rotate(180deg); }
-.details > .content {
-  max-width: 70ch;
-  padding: 10px 12px;
-  margin: 2px 0 4px;
-  background: var(--color-subtle);
-  border-radius: var(--radius);
+.help > .label {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
-.details .content p { margin: 0; font-size: 12px; line-height: 1.65; color: var(--color-muted); }
-.details .content p + p { margin-top: 8px; }
-@media (max-width: 760px) {
-  .details > .trigger { min-height: 44px; }
+.help > .trigger {
+  position: relative;
+  flex: 0 0 30px;
+  width: 30px;
+  min-height: 30px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  color: var(--color-muted);
+  background: transparent;
+  cursor: help;
+}
+.help > .trigger:hover, .help > .trigger[aria-expanded=true] { color: var(--color-actual); background: var(--color-subtle); }
+.help > .content {
+  position: fixed;
+  inset: auto;
+  z-index: 120;
+  margin: 0;
+  padding: 13px 15px;
+  box-sizing: border-box;
+  width: min(400px, calc(100vw - 20px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--color-surface);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius);
+  box-shadow: 0 5px 12px #00000018;
+  color: var(--color-ink);
+  font-size: 12px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.help > .content[hidden] { display: none; }
+.help .content p { margin: 0; font-size: 12px; line-height: 1.65; color: var(--color-ink); }
+.help .content p + p { margin-top: 8px; }
+@media (pointer: coarse) {
+  .help > .trigger { width: 44px; min-height: 44px; flex-basis: 44px; cursor: pointer; }
 }

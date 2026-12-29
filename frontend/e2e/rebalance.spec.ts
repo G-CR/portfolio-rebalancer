@@ -45,19 +45,24 @@ test("CSI reserved funds remain separate from new contributions", async ({ page 
   await expect(page.getByText("本次无需下单")).toBeVisible();
 });
 
-test("optional rules are collapsed without hiding the trading constraints", async ({page}) => {
+test("optional rules use hover and keyboard focus without hiding trading constraints", async ({page}) => {
   await seedPortfolio(page);
-  await page.setViewportSize({width:390,height:844});
+  await page.setViewportSize({width:1024,height:768});
   await page.goto("/rebalance");
-  const help=page.locator("details").filter({has:page.locator("summary",{hasText:"最低净投入说明"})});
-  const text=help.getByText(/每次测算沿用此下限/);
-  await expect(help.locator("summary")).toBeVisible();
+  const help=page.getByRole("button",{name:"最低净投入说明",exact:true});
+  const text=page.getByText(/每次测算沿用此下限/);
+  await expect(help).toBeVisible();
   await expect(text).toBeHidden();
   await expect(page.getByText("仅供规划，不连接券商、不自动下单。")).toBeVisible();
-  await help.locator("summary").click();
+  await help.hover();
   await expect(text).toBeVisible();
-  await expect(page.getByRole("textbox",{name:"每月最低净投入"})).toBeVisible();
-  await help.locator("summary").click();
+  await page.mouse.move(5,5);
   await expect(text).toBeHidden();
+  await page.keyboard.press("Tab");
+  await help.focus();
+  await expect(text).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(text).toBeHidden();
+  await expect(page.getByRole("textbox",{name:"每月最低净投入"})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
 });
