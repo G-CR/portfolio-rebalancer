@@ -1,11 +1,11 @@
-"""Read-only invested-asset price/FX performance from existing snapshots and adjustments.
-
-No schema change, dividend assumption, or backfilled trade FX. Sale proceeds
-are used only when explicitly recorded; older missing intervals stay incomplete.
+"""Read-only book-P&L movement from stored snapshot valuations and live holdings.
+Legacy transaction-flow helpers remain for compatibility, but the report
+uses only observed account book P&L and requires no historical sale proceeds.
 """
 from bisect import bisect_left
 from datetime import date, datetime, timedelta
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, localcontext
+from hashlib import sha256
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
@@ -14,7 +14,9 @@ from sqlalchemy.orm import selectinload
 
 from app.core.config import get_settings
 from app.db.models import CostAdjustment, Holding, Snapshot
-from app.domain.performance import Flow, Point, Position, build_report
+from app.domain.performance import Flow, Point, Position
+from app.domain.book_performance import BookPoint, BookPosition, build_book_report
+from app.services.analytics import get_portfolio_analytics
 from app.schemas.performance import PerformanceResponse
 from app.services.errors import ServiceError
 
@@ -104,6 +106,55 @@ def adjustment_flows(rows, snapshots) -> list[Flow]:
     return flows
 
 
+def _quality(stale: bool, manual: bool) -> str | None:
+    return "snapshot_stale" if stale else "snapshot_manual" if manual else None
+
+
+def snapshot_book_point(snapshot) -> BookPoint:
+    if not snapshot.data_complete:
+        return BookPoint(snapshot.local_date, (), valid=False, quality="snapshot_invalid")
+    holdings: dict[str, BookPosition] = {}
+    with localcontext() as ctx:
+        ctx.prec = 200
+        for item in snapshot.items:
+            pnl, cost = _decimal(item.unrealized_pnl_amount_cny), _decimal(item.cost_value_cny)
+            market = _decimal(item.market_value_cny)
+            if pnl is None and market is not None and cost is not None:
+                pnl = market - cost
+            if cost is None and market is not None and pnl is not None:
+                cost = market - pnl
+            if pnl is None or cost is None or cost < ZERO:
+                return BookPoint(snapshot.local_date, (), valid=False, quality="snapshot_invalid")
+            # Deleted legacy holdings can lose their FK. Use an opaque stable key
+            # for their historical attribution; aggregate duplicates safely.
+            key = str(item.holding_id) if item.holding_id else "archived-" + sha256(
+                ("|".join((item.symbol, item.account_name, item.trade_currency))).encode()
+            ).hexdigest()
+            previous = holdings.get(key)
+            holdings[key] = BookPosition(key, item.symbol, item.holding_name,
+                                         pnl + (previous.pnl if previous else ZERO),
+                                         cost + (previous.cost if previous else ZERO))
+    return BookPoint(snapshot.local_date, tuple(holdings.values()),
+                     quality=_quality(snapshot.has_stale_data, snapshot.has_manual_data))
+
+
+async def live_book_point(session: AsyncSession, today: date) -> BookPoint:
+    try:
+        analytics = await get_portfolio_analytics(session)
+    except ServiceError as exc:
+        if exc.code != "PORTFOLIO_DATA_INCOMPLETE":
+            raise
+        return BookPoint(today, (), valid=False, quality="current_holdings_unavailable")
+    positions = []
+    for item in analytics.holdings:
+        pnl, cost = _decimal(item.unrealized_pnl), _decimal(item.cost_cny)
+        if pnl is None or cost is None or cost < ZERO:
+            return BookPoint(today, (), valid=False, quality="current_holdings_unavailable")
+        positions.append(BookPosition(str(item.holding_id), item.symbol, item.name, pnl, cost))
+    return BookPoint(today, tuple(positions),
+                     quality=_quality(analytics.has_stale_data, analytics.has_manual_data))
+
+
 async def get_performance(session: AsyncSession, from_date: date | None = None,
                           to_date: date | None = None) -> PerformanceResponse:
     today = datetime.now(ZoneInfo(get_settings().timezone)).date()
@@ -114,24 +165,21 @@ async def get_performance(session: AsyncSession, from_date: date | None = None,
     first = await session.scalar(select(func.min(Snapshot.local_date)).where(*base_filter))
     if from_date is None:
         floor = end - timedelta(days=MAX_DAYS - 1)
-        start = min(max(floor, first + DAY), end) if first else end
+        start = min(max(floor, first), end) if first else end
     else:
         start = from_date
     if start < date(1900, 1, 1) or start > end or (end - start).days >= MAX_DAYS:
         raise ServiceError(422, "PERFORMANCE_DATE_RANGE", "起止日期无效，查询最多3660天。")
     latest = await session.scalar(select(func.max(Snapshot.local_date)).where(
         Snapshot.snapshot_type == "daily", Snapshot.local_date <= today))
+    # Include preceding observations even if the immediate previous calendar
+    # date was not captured; preserve their actual dates in coverage labels.
     snapshots = list(await session.scalars(select(Snapshot).options(selectinload(Snapshot.items)).where(
-        *base_filter, Snapshot.local_date >= start - DAY).order_by(Snapshot.local_date)))
-    flows = []
-    if len(snapshots) >= 2:
-        captures = [s.captured_at for s in snapshots]
-        rows = (await session.execute(
-            select(CostAdjustment, Holding.symbol, Holding.name, Holding.trade_currency)
-            .join(Holding, Holding.id == CostAdjustment.holding_id)
-            .where(CostAdjustment.created_at > min(captures),
-                   CostAdjustment.created_at <= max(captures))
-            .order_by(CostAdjustment.created_at, CostAdjustment.id))).all()
-        flows = adjustment_flows(rows, snapshots)
-    report = build_report([snapshot_point(s) for s in snapshots], flows, first, start, end)
+        *base_filter).order_by(Snapshot.local_date)))
+    points = [snapshot_book_point(s) for s in snapshots]
+    if end == today:
+        current = await live_book_point(session, today)
+        points = [point for point in points if point.day != today] + [current]
+    report = build_book_report(points, first or (today if end == today else None), start, end,
+                               require_end=(end==today), cumulative=(from_date is None))
     return PerformanceResponse.from_report(report, first, latest)

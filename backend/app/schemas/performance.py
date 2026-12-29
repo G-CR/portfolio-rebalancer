@@ -34,7 +34,7 @@ class PerformanceResponse(BaseModel):
     first_snapshot_date: date | None
     latest_snapshot_date: date | None
     currency: str = "CNY"
-    methodology: str = "modified_dietz_daily_midpoint"
+    methodology: str = "holding_book_pnl_delta"
     summary: PeriodPerformanceResponse
     days: list[PeriodPerformanceResponse]
     months: list[PeriodPerformanceResponse]

@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 import { seedPortfolio } from "./fixtures/portfolio";
-import { portfolioFixture } from "../tests/fixtures";
 
 const values=[180,-115,64,-220,0,0,320,47,-125,180,-300,0,0,290,-140,-60,-120,95,0,0,-75,140,-65,260,-81,0,0,-59,123];
 const rows=values.map((v,i)=>{
@@ -14,13 +13,14 @@ const rows=values.map((v,i)=>{
 const summary={date_from:"2026-12-01",date_to:"2026-12-29",
   coverage_from:"2026-12-01",coverage_to:"2026-12-29",pnl:"339.00",return_rate:null,complete:false,reason:"daily_gaps",
   contributions:[{holding_id:"a",symbol:"510300",name:"沪深300",pnl:"-230.00"},{holding_id:"b",symbol:"159307",name:"红利低波100",pnl:"312.00"},{holding_id:"c",symbol:"VOO",name:"标普500",pnl:"257.00"}]};
+const cumulativeReport={...summary,date_from:"2026-01-01",pnl:"-385.50",return_rate:"-0.03855",reason:"initial_baseline"};
 const report={first_snapshot_date:"2026-11-30",latest_snapshot_date:"2026-12-29",currency:"CNY",
-  methodology:"modified_dietz_daily_midpoint",summary,days:rows,months:[summary],years:[{...summary,date_from:"2026-01-01",pnl:"339.00",return_rate:null,reason:"partial_coverage"}]};
+  methodology:"holding_book_pnl_delta",summary,days:rows,months:[summary],years:[cumulativeReport]};
 
 test("performance calendar renders and switches in desktop and mobile with mock data",async({page},testInfo)=>{
   await page.clock.install({time:new Date("2026-12-29T07:00:00Z")});
-  await seedPortfolio(page,"balanced",{analytics:{...portfolioFixture,unrealized_pnl:"-385.50",unrealized_return:"-0.03855"}});
-  await page.route("**/api/performance**",route=>route.fulfill({json:report}));
+  await seedPortfolio(page);
+  await page.route("**/api/performance**",route=>route.fulfill({json:new URL(route.request().url()).searchParams.has("from_date")?report:{...report,summary:cumulativeReport}}));
   await page.setViewportSize({width:1440,height:1000});
   await page.goto("/performance");
   await expect(page.getByRole("heading",{name:"收益分析",level:2})).toBeVisible();
@@ -42,6 +42,7 @@ test("performance calendar renders and switches in desktop and mobile with mock 
   await page.screenshot({path:testInfo.outputPath("performance-mobile.png"),fullPage:true,animations:"disabled"});
   const cumulative=page.getByRole("button",{name:/累计收益/});
   await expect(cumulative).toContainText("−385.50");
+  await expect(page.getByRole("button",{name:/本年收益/})).toContainText("−385.50");
   await cumulative.click();
   await expect(page.getByRole("button",{name:/全部累计收益/})).toContainText("−385.50");
   await page.getByRole("button",{name:"收益率",exact:true}).click();

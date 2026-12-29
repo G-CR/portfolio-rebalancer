@@ -1,6 +1,5 @@
 import { ChevronLeft, ChevronRight, CalendarDays, BarChart3 } from "lucide-react";
 import { useState } from "react";
-import { usePortfolioAnalytics } from "../features/analytics/api";
 
 import { decimalSign, formatSignedAmount, formatSignedPercent } from "../features/analytics/format";
 import { shanghaiDate } from "../features/snapshots/dateTime";
@@ -16,23 +15,18 @@ const daysOfWeek=["日","一","二","三","四","五","六"];
 const reasons:Record<string,string>={
   snapshot_missing:"缺少相邻快照",snapshot_invalid:"快照不完整",snapshot_stale:"行情已过期",
   snapshot_manual:"包含手动估值",quantity_mismatch:"份额与流水不一致",
-  ledger_not_open:"早于首个有效快照",manual_correction:"区间含份额更正",
+  ledger_not_open:"尚未开始记录",manual_correction:"区间含份额更正",
   reference_fx_missing:"参考汇率或交易费用待补齐",transaction_amount_missing:"缺少实际成交金额",return_denominator_invalid:"收益率基数不可用",
   partial_coverage:"仅显示已核验区间",daily_gaps:"部分日收益缺失，无法链接收益率",
   no_interval:"需要两个估值时点",current_holdings_unavailable:"当前持仓数据待补齐",
+  initial_baseline:"首年零基准",snapshot_gap:"跨日快照变动",
 };
 
 function reason(row?:PerformancePeriod) {
   return row?.reason ? (reasons[row.reason] ?? "数据待核验") : "暂无收益数据";
 }
-function isPartialAmount(row?:PerformancePeriod) {
-  return row?.pnl == null && row?.partial_pnl != null;
-}
-function partialLabel(row?:PerformancePeriod) {
-  return isPartialAmount(row) ? "已核算部分 " + row?.known_days + "/" + row?.total_days + " 天" : "";
-}
 function metricValue(row:PerformancePeriod|undefined, metric:Metric) {
-  return metric === "amount" ? (row?.pnl ?? row?.partial_pnl) : row?.return_rate;
+  return metric === "amount" ? row?.pnl : row?.return_rate;
 }
 function display(row:PerformancePeriod|undefined, metric:Metric, short=false) {
   const v=metricValue(row,metric);
@@ -81,7 +75,7 @@ function calendarDates(month:string) {
 function Coverage({row}:{row:PerformancePeriod|undefined}) {
   if(!row) return null;
   if(!row.complete || row.pnl===null) return <small className={styles.coverage}>
-    {partialLabel(row) ? partialLabel(row)+" · " : ""}{reason(row)}{row.coverage_from && row.coverage_to ? " · "+row.coverage_from+" 至 "+row.coverage_to : ""}
+    {reason(row)}{row.coverage_from && row.coverage_to ? " · "+row.coverage_from+" 至 "+row.coverage_to : ""}
   </small>;
   return row.coverage_from && row.coverage_to ? <small className={styles.coverage}>{row.coverage_from} 至 {row.coverage_to}</small> : null;
 }
@@ -98,25 +92,15 @@ export function PerformancePage() {
   const [view,setView]=useState<"calendar"|"bar">("calendar");
   const [selected,setSelected]=useState<string|null>(null);
   const [error,setError]=useState("");
-  const portfolio=usePortfolioAnalytics();
-  // Cumulative is the current invested sleeve's floating P&L, not the sum
-  // of historical interval returns. Reuse the same broker-cost/FX calculation
-  // as the portfolio dashboard, including only active holdings.
-  const currentData=portfolio.isError ? undefined : portfolio.data;
-  const currentStatus=portfolio.isPending ? "当前持仓加载中" : !currentData ? "当前持仓数据待补齐" :
-    currentData.data_status==="setup" ? "无当前持仓" :
-    currentData.has_stale_data ? "当前持仓 · 行情已过期" :
-    currentData.has_manual_data ? "当前持仓 · 含手动估值" : "当前持仓 · 不含已卖出";
-  const currentRow:PerformancePeriod={
-    date_from:today,date_to:today,coverage_from:null,coverage_to:null,
-    pnl:currentData?.unrealized_pnl??null,return_rate:currentData?.unrealized_return??null,
-    complete:!!currentData,reason:currentData?null:"current_holdings_unavailable",
-    contributions:currentData?.holdings.map(h=>({holding_id:h.holding_id,symbol:h.symbol,name:h.name,pnl:h.unrealized_pnl}))??[],
-  };
   const all=usePerformance({});
   const active=usePerformance(range);
   const report=active.data;
   const allReport=all.data;
+  // All cards and plots use the same observed book-P&L report. Do not use a
+  // separate portfolio query or the previous historical partial subtotal.
+  const currentRow=allReport?.summary;
+  const currentStatus=all.isPending?"当前持仓加载中":currentRow?.pnl==null?
+    reason(currentRow):"当前持仓 · 不含已卖出";
   const totalCards = [
     {label:"今日",preset:"当日" as const,row:allReport?.days.find(d=>d.date_from===today)},
     {label:"本月",preset:"本月" as const,row:allReport?.months.find(d=>d.date_from.slice(0,7)===today.slice(0,7))},
@@ -127,12 +111,12 @@ export function PerformancePage() {
   const cumulativeStage=isAll&&grain==="阶段收益";
   const summaryRow=isAll?currentRow:report?.summary;
   const rows = grain==="日收益" ? report?.days ?? [] : grain==="月收益" ? report?.months ?? [] :
-    grain==="年收益" ? report?.years ?? [] : cumulativeStage ? [currentRow] : report ? [report.summary] : [];
+    grain==="年收益" ? report?.years ?? [] : cumulativeStage ? currentRow ? [currentRow] : [] : report ? [report.summary] : [];
   const labelFor=(row:PerformancePeriod)=>cumulativeStage?"全部累计收益":periodLabel(row,grain);
   const byDate=new Map((report?.days??[]).map(row=>[row.date_from,row]));
   const selectedRow=selected ? rows.find(row=>periodKey(row)===selected) : undefined;
   const contribution=selectedRow ?? summaryRow;
-  const currentContribution=contribution===currentRow;
+  const currentContribution=!!currentRow&&contribution===currentRow;
   const visibleRows=grain==="日收益" ? rows.filter(row=>row.date_from.startsWith(month)) : rows;
   const maxBar=Math.max(1,...visibleRows.map(r=>Math.abs(Number(metricValue(r,metric)??0))));
   const maxContribution=Math.max(1,...(contribution?.contributions??[]).map(c=>Math.abs(Number(c.pnl))));
@@ -170,12 +154,12 @@ export function PerformancePage() {
 
   return <section className={styles.page} aria-labelledby="performance-title">
     <header className={styles.heading}><div><p className={styles.eyebrow}>INVESTED PERFORMANCE</p>
-      <h2 id="performance-title">收益分析</h2><p>已投资资产 · 人民币参考计价 · 不含现金、逆回购及未记录分红</p></div>
+      <h2 id="performance-title">收益分析</h2><p>已投资资产 · 持仓账面盈亏 · 人民币参考计价</p></div>
       <div className={styles.asof}>快照更新 <strong>{report?.latest_snapshot_date??"—"}</strong></div></header>
     <div className={styles.metrics} aria-label="收益概览">
       {totalCards.map(card=><button className={styles.metricCard} type="button" key={card.label} onClick={()=>choosePreset(card.preset)}>
         <span>{card.label}收益</span><strong className={tone(metricValue(card.row,"amount"))}>{display(card.row,"amount")}</strong>
-        <small>{card.label==="累计" ? <>{display(card.row,"rate")} · {currentStatus}</> : <>{isPartialAmount(card.row)?partialLabel(card.row):display(card.row,"rate")} {card.row?.complete===false?"· "+reason(card.row):""}</>}</small>
+        <small>{display(card.row,"rate")} {card.label==="累计"?"· "+currentStatus:card.row?.reason?"· "+reason(card.row):""}</small>
       </button>)}
     </div>
     <section className={styles.panel} aria-label="收益图表">
@@ -199,34 +183,34 @@ export function PerformancePage() {
             const withinRange=(!range.from||day>=range.from)&&(!range.to||day<=range.to);
             const value=metricValue(row,metric);
             if(outside||isFuture||!withinRange) return <div key={day} className={styles.inactiveCell}><span>{Number(day.slice(-2))}</span></div>;
-            return <button type="button" key={day} aria-label={day+" "+display(row,metric)+(value==null?" "+reason(row):"")}
+            return <button type="button" key={day} aria-label={day+" "+display(row,metric)+(row?.reason?" "+reason(row):value==null?" "+reason(row):"")}
               aria-pressed={!!row&&selected===periodKey(row)} className={styles.day+" "+tone(value)}
               onClick={()=>setSelected(row?periodKey(row):null)}><span>{day===today?"今":Number(day.slice(-2))}</span><strong>{display(row,metric,true)}</strong>
-              {row&&!row.complete&&value!=null&&<small>部分</small>}</button>;
+              {row&&!row.complete&&value!=null&&<small>{row.reason==="initial_baseline"?"初始":row.reason==="snapshot_gap"?"跨日":"估值"}</small>}</button>;
           })}</div>}
         {view==="calendar"&&grain!=="日收益"&&<div className={styles.periodGrid}>
           {visibleRows.map(row=><button type="button" key={periodKey(row)} className={styles.periodCell+" "+tone(metricValue(row,metric))}
             aria-label={labelFor(row)+" "+display(row,metric)} aria-pressed={selected===periodKey(row)} onClick={()=>setSelected(periodKey(row))}>
-            <span>{labelFor(row)}</span><strong>{display(row,metric)}</strong>{!row.complete&&<small>{partialLabel(row) || reason(row)}</small>}</button>)}
+            <span>{labelFor(row)}</span><strong>{display(row,metric)}</strong>{row.reason&&<small>{reason(row)}</small>}</button>)}
         </div>}
         {view==="bar"&&<div className={styles.bars}>
           {visibleRows.map(row=>{const value=metricValue(row,metric),num=Number(value??0);
             return <button type="button" key={periodKey(row)} className={styles.barRow} aria-label={labelFor(row)+" "+display(row,metric)} aria-pressed={selected===periodKey(row)} onClick={()=>setSelected(periodKey(row))}>
               <span>{labelFor(row)}</span><span className={styles.barTrack}><i className={styles.barZero}/><i className={num<0?styles.barLoss:styles.barGain} style={{width:(Math.abs(num)/maxBar*50)+"%",left:num<0?(50-Math.abs(num)/maxBar*50)+"%":"50%"}}/></span>
-              <strong className={tone(value)}>{display(row,metric)}{isPartialAmount(row)&&metric==="amount"&&<small>（部分）</small>}</strong></button>;})}
+              <strong className={tone(value)}>{display(row,metric)}{row.reason&&<small>{reason(row)}</small>}</strong></button>;})}
         </div>}
-        <div className={styles.summary}><div><span>{isAll?"累计收益":isPartialAmount(summaryRow)?"所选区间已核算收益":"所选区间收益"}</span><strong className={tone(metricValue(summaryRow,metric))}>{display(summaryRow,metric)}</strong>{isAll?<small className={styles.coverage}>{currentStatus}</small>:<Coverage row={summaryRow}/>}</div>
-          <small>{isAll?"累计收益率按当前持仓参考成本计算。":"收益率为 Modified Dietz 日内中点估算；缺失数据不计为 0。"}</small></div>
+        <div className={styles.summary}><div><span>{isAll?"累计收益":"所选区间收益"}</span><strong className={tone(metricValue(summaryRow,metric))}>{display(summaryRow,metric)}</strong>{isAll?<small className={styles.coverage}>{currentStatus}</small>:<Coverage row={summaryRow}/>}</div>
+          <small>账面收益率＝区间浮盈亏变化 ÷ 期末持仓参考成本；缺失数据留空。</small></div>
         {report&&!report.first_snapshot_date&&<p className={styles.state}>尚无历史快照，生成至少两条日终快照后可计算收益。</p>}
       </>}
     </section>
     <section className={styles.panel} aria-label="标的收益贡献">
       <div className={styles.contributionHeading}><div><h3>标的收益贡献</h3><p>{currentContribution?"当前持仓":selectedRow?labelFor(selectedRow):"所选区间"} · 人民币收益金额</p></div>
       {selectedRow&&<button type="button" onClick={()=>setSelected(null)}>查看整个区间</button>}</div>
-      {contribution?.pnl==null&&contribution?.partial_pnl==null?<p className={styles.state}>{reason(contribution)}，暂无可核验的标的贡献。</p>:
+      {contribution?.pnl==null?<p className={styles.state}>{reason(contribution)}，暂无可核验的标的贡献。</p>:
         <><div className={styles.heatmap}>{contribution.contributions.map(c=><div key={c.holding_id} className={styles.tile+" "+tone(c.pnl)} style={{flexGrow:Math.max(0.15,Math.abs(Number(c.pnl))/maxContribution*3)}}>
           <span>{c.name || c.symbol}</span><small>{c.symbol}</small><strong>{formatSignedAmount(c.pnl,2)}</strong></div>)}</div><Coverage row={contribution}/></>}
     </section>
-    <p className={styles.footnote}>累计收益采用当前持仓浮动盈亏（与盈亏分析一致），不计已卖出标的。日、月、年及自定义阶段收益仍按历史快照与交易流水计算。日期为北京时间快照日（通常早间更新），并非各市场交易日。按实际成交价款、费用及卖出净额计算（不依赖平均成本价）；外币按记录时参考汇率估算。未记录分红不计入收益。缺少成交额或份额更正的日期留空，阶段可显示已核算部分，不代表完整收益。阶段收益率按有效日收益几何链接，非实时持仓盈亏。历史缺口和人工更正不虚构收益。</p>
+    <p className={styles.footnote}>全部收益统一为持仓账面浮盈亏变化。首个记录年度采用零基准，累计与首年一致；此后年度按上年末最近有效快照为基准。今日采用最新持仓估值，历史按实际快照。区间包含起止日，使用开始日前最近有效记录与区间末实际记录相减；缺失日不虚构，下次有效记录标注跨日变化。卖出移除原浮盈亏、成本价更正都会体现在账面变化中，不等于实际赚取的交易利润。收益率为账面变动除以期末持仓参考成本，不做几何链接。现金、逆回购及未记录分红不计入。</p>
   </section>;
 }

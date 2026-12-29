@@ -11,7 +11,7 @@ from app.schemas.performance import PerformanceResponse
 def snap(n, qty=10, value=100, *, stale=False, manual=False):
     return NS(local_date=date(2026,12,n), captured_at=datetime(2026,12,n,0,0,tzinfo=timezone.utc),
               data_complete=True, has_stale_data=stale, has_manual_data=manual,
-              items=[NS(holding_id="x", symbol="ETF", holding_name="ETF", quantity=D(qty), market_value_cny=D(value))])
+              items=[NS(holding_id="x", symbol="ETF", holding_name="ETF", quantity=D(qty), market_value_cny=D(value), cost_value_cny=D(110), unrealized_pnl_amount_cny=D(value)-D(110))])
 
 def trade(n, kind="PURCHASE", *, hour=4, currency="CNY", fx="1", fee="1"):
     return (NS(id="1", holding_id="x", operation_type=kind, before_quantity=D(10), after_quantity=D(11),
@@ -54,10 +54,8 @@ def test_trades_outside_capture_interval_are_not_counted():
     assert len(rows)==1 and rows[0].on==b.local_date
 
 @pytest.mark.asyncio
-async def test_service_uses_current_snapshot_and_adjustments_not_obsolete_ledger():
+async def test_service_uses_book_snapshot_not_transaction_amounts():
     a,b=snap(2),snap(3,11,112)
-    class Result:
-        def all(self): return [trade(2)]
     class Session:
         calls=0
         async def scalar(self,statement):
@@ -65,12 +63,38 @@ async def test_service_uses_current_snapshot_and_adjustments_not_obsolete_ledger
             return a.local_date if self.calls==1 else b.local_date
         async def scalars(self,statement): return [a,b]
         async def execute(self,statement):
-            assert "cost_adjustments" in str(statement)
-            assert "ledger" not in str(statement)
-            return Result()
+            raise AssertionError("Book performance must not require transaction records")
     report=await get_performance(Session(),b.local_date,b.local_date)
-    assert report.summary.pnl==D(1)
+    assert report.summary.pnl==D(12)
     assert report.first_snapshot_date==a.local_date
+    assert report.methodology=="holding_book_pnl_delta"
+
+
+@pytest.mark.asyncio
+async def test_live_endpoint_replaces_today_snapshot_and_annual_equals_cumulative(monkeypatch):
+    import app.services.performance as svc
+    from zoneinfo import ZoneInfo
+    today=datetime.now(ZoneInfo(svc.get_settings().timezone)).date()
+    a=snap(2)
+    a.local_date=date(today.year,1,2)
+    b=snap(3,11,112)
+    b.local_date=today
+    class Session:
+        calls=0
+        async def scalar(self,statement):
+            self.calls+=1
+            return a.local_date if self.calls==1 else today
+        async def scalars(self,statement): return [a,b]
+    async def current(session):
+        return NS(holdings=[NS(holding_id="x",symbol="ETF",name="ETF",unrealized_pnl="-50",cost_cny="500")],
+                  has_stale_data=False,has_manual_data=False)
+    monkeypatch.setattr(svc,"get_portfolio_analytics",current)
+    report=await get_performance(Session())
+    assert report.summary.pnl==D(-50)
+    assert report.years[-1].pnl==D(-50)
+    assert report.summary.return_rate==D("-0.1")
+    assert report.days[-1].pnl==D(-40)
+
 
 @pytest.mark.asyncio
 async def test_api_is_read_only_and_date_range_is_validated(monkeypatch):

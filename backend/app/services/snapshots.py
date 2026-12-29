@@ -67,10 +67,14 @@ async def create_daily_snapshot_if_complete(
         if exc.code == "PORTFOLIO_DATA_INCOMPLETE":
             return None
         raise
-    if analytics.data_status == "setup":
-        return None
-
     local_date = captured_at.astimezone(ZoneInfo(get_settings().timezone)).date()
+    if analytics.data_status == "setup":
+        # No holdings is a genuine zero valuation after tracking has started.
+        # Do not invent a history for an untouched, empty account.
+        earlier = await session.scalar(select(func.min(Snapshot.local_date)).where(
+            Snapshot.snapshot_type == "daily", Snapshot.local_date <= local_date))
+        if earlier is None:
+            return None
     statement = (
         insert(Snapshot)
         .values(
@@ -98,7 +102,8 @@ async def create_daily_snapshot_if_complete(
     )
     snapshot_id = (await session.execute(statement)).scalar_one()
     await session.execute(delete(SnapshotItem).where(SnapshotItem.snapshot_id == snapshot_id))
-    await _persist_items(session, snapshot_id=snapshot_id, analytics=analytics, captured_at=captured_at)
+    if analytics.holdings:
+        await _persist_items(session, snapshot_id=snapshot_id, analytics=analytics, captured_at=captured_at)
     await session.flush()
     return await session.scalar(
         select(Snapshot)
@@ -236,7 +241,7 @@ async def list_snapshots(
 
     statement = (
         select(Snapshot, aggregates)
-        .join(aggregates, aggregates.c.snapshot_id == Snapshot.id)
+        .join(aggregates, aggregates.c.snapshot_id == Snapshot.id, isouter=not bool(asset_class))
         .where(*filters)
         .order_by(Snapshot.captured_at.desc(), Snapshot.id.desc())
         .offset((page - 1) * page_size)
@@ -356,10 +361,10 @@ def _summary(snapshot: Snapshot, aggregate, *, include_target: bool) -> Snapshot
         data_complete=snapshot.data_complete,
         has_stale_data=snapshot.has_stale_data,
         has_manual_data=snapshot.has_manual_data,
-        total_market_value_cny=aggregate.market,
-        total_cost_value_cny=aggregate.cost,
-        total_unrealized_pnl_cny=aggregate.pnl,
-        actual_weight=aggregate.actual,
+        total_market_value_cny=aggregate.market if aggregate.market is not None else _ZERO,
+        total_cost_value_cny=aggregate.cost if aggregate.cost is not None else _ZERO,
+        total_unrealized_pnl_cny=aggregate.pnl if aggregate.pnl is not None else _ZERO,
+        actual_weight=aggregate.actual if aggregate.actual is not None else _ZERO,
         target_weight=aggregate.target if include_target else None,
     )
 

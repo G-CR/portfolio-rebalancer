@@ -2,7 +2,6 @@ import { screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { renderWithProviders } from "./testProviders";
-import { portfolioFixture } from "./fixtures";
 import { PerformancePage } from "../src/pages/PerformancePage";
 import { shanghaiDate } from "../src/features/snapshots/dateTime";
 
@@ -16,7 +15,7 @@ const row = (start: string, end: string, pnl: string | null, rate: string | null
 });
 const report = {
   first_snapshot_date:year, latest_snapshot_date:today, currency:"CNY",
-  methodology:"modified_dietz_daily_midpoint", summary:row(month,today,"20","0.02"),
+  methodology:"holding_book_pnl_delta", summary:row(month,today,"20","0.02"),
   days:[row(today,today,"12","0.012")],
   months:[row(month,today,"20","0.02")], years:[row(year,today,"32","0.032")],
 };
@@ -56,56 +55,48 @@ describe("PerformancePage", () => {
   });
 });
 
-it("labels known subtotal rather than pretending it is complete monthly return", async () => {
-  const part = {...row(month,today,null,null,"transaction_amount_missing"), partial_pnl:"15", known_days:2, total_days:3};
-  renderWithProviders(<PerformancePage/>, {handlers:[http.get("/api/performance", () => HttpResponse.json({...report,summary:part,months:[part]}))]});
+it("does not promote historical unknown subtotal into a period total",async()=>{
+  const part={...row(month,today,null,null,"transaction_amount_missing"),partial_pnl:"15",known_days:2,total_days:3};
+  renderWithProviders(<PerformancePage/>,{handlers:[http.get("/api/performance",()=>HttpResponse.json({...report,summary:part,months:[part]}))]});
   const card=await screen.findByRole("button",{name:/本月收益/});
-  await waitFor(()=>expect(card).toHaveTextContent("+15.00"));
-  expect(card).toHaveTextContent("已核算部分 2/3 天");
-  expect(card).not.toHaveTextContent("+1.50%");
+  await waitFor(()=>expect(card).toHaveTextContent("缺少实际成交金额"));
+  expect(card).toHaveTextContent("—");
+  expect(card).not.toHaveTextContent("+15.00");
 });
 
-it("uses current holdings for cumulative return even when historical subtotal is positive", async () => {
+it("uses the same book P&L report for annual and cumulative return without a second analytics request",async()=>{
   const user=userEvent.setup();
-  const part={...row(year,today,null,null,"transaction_amount_missing"),partial_pnl:"150",known_days:2,total_days:3,contributions:[{holding_id:"sold",symbol:"SOLD",name:"已卖出测试标的",pnl:"150"}]};
-  const portfolio={...portfolioFixture,unrealized_pnl:"-385.50",unrealized_return:"-0.03855",holdings:[{...portfolioFixture.holdings[0],holding_id:"active",symbol:"ACTIVE",name:"当前测试标的",unrealized_pnl:"-385.50"}]};
+  const current={...row(year,today,"-385.50","-0.03855","initial_baseline"),contributions:[{holding_id:"active",symbol:"ACTIVE",name:"当前测试标的",pnl:"-385.50"}]};
+  const gap={...row(today,today,"12","0.012","snapshot_gap"),coverage_from:month};
+  const unified={...report,methodology:"holding_book_pnl_delta",summary:current,years:[current],days:[gap]};
   renderWithProviders(<PerformancePage/>,{handlers:[
-    http.get("/api/performance",()=>HttpResponse.json({...report,summary:part,years:[part]})),
-    http.get("/api/analytics/portfolio",()=>HttpResponse.json(portfolio)),
+    http.get("/api/performance",()=>HttpResponse.json(unified)),
+    http.get("/api/analytics/portfolio",()=>new HttpResponse(null,{status:409})),
   ]});
   const cumulative=await screen.findByRole("button",{name:/累计收益/});
-  await waitFor(()=>expect(cumulative).toHaveTextContent("385.50"));
-  expect(cumulative).toHaveTextContent("−385.50");
+  const annual=await screen.findByRole("button",{name:/本年收益/});
+  await waitFor(()=>expect(cumulative).toHaveTextContent("−385.50"));
+  expect(annual).toHaveTextContent("−385.50");
+  expect(annual).toHaveTextContent("首年零基准");
   expect(cumulative).toHaveTextContent("−3.86%");
-  expect(cumulative).not.toHaveTextContent("+150");
-  expect(cumulative).toHaveTextContent("当前持仓");
+  expect(screen.getByRole("button",{name:new RegExp(today+" .*跨")})).toBeInTheDocument();
   await user.click(cumulative);
-  const contribution=screen.getByRole("region",{name:"标的收益贡献"});
-  expect(await within(contribution).findByText("ACTIVE")).toBeInTheDocument();
-  expect(within(contribution).queryByText("SOLD")).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button",{name:"阶段收益"}));
+  expect(await within(screen.getByRole("region",{name:"标的收益贡献"})).findByText("ACTIVE")).toBeInTheDocument();
   expect(screen.getByRole("button",{name:/全部累计收益/})).toHaveTextContent("−385.50");
 });
 
-it("does not fall back to historical subtotal when current analytics is unavailable",async()=>{
-  const part={...row(year,today,null,null,"transaction_amount_missing"),partial_pnl:"150",known_days:2,total_days:3};
-  renderWithProviders(<PerformancePage/>,{handlers:[
-    http.get("/api/performance",()=>HttpResponse.json({...report,summary:part})),
-    http.get("/api/analytics/portfolio",()=>new HttpResponse(null,{status:409})),
-  ]});
+it("shows no amount when current endpoint is incomplete",async()=>{
+  const unavailable=row(year,today,null,null,"current_holdings_unavailable");
+  renderWithProviders(<PerformancePage/>,{handlers:[http.get("/api/performance",()=>HttpResponse.json({...report,summary:unavailable,years:[unavailable]}))]});
   const card=await screen.findByRole("button",{name:/累计收益/});
   await waitFor(()=>expect(card).toHaveTextContent("当前持仓数据待补齐"));
   expect(card).toHaveTextContent("—");
-  expect(card).not.toHaveTextContent("+150");
 });
 
-it("shows zero cumulative return when every position has been sold",async()=>{
-  renderWithProviders(<PerformancePage/>,{handlers:[
-    http.get("/api/performance",()=>HttpResponse.json(report)),
-    http.get("/api/analytics/portfolio",()=>HttpResponse.json({...portfolioFixture,data_status:"setup",unrealized_pnl:"0",unrealized_return:"0",holdings:[]})),
-  ]});
+it("shows zero cumulative return when the current book P&L is zero",async()=>{
+  const empty={...row(year,today,"0","0","initial_baseline"),contributions:[]};
+  renderWithProviders(<PerformancePage/>,{handlers:[http.get("/api/performance",()=>HttpResponse.json({...report,summary:empty,years:[empty]}))]});
   const card=await screen.findByRole("button",{name:/累计收益/});
-  await waitFor(()=>expect(card).toHaveTextContent("无当前持仓"));
-  expect(card).toHaveTextContent("0.00");
+  await waitFor(()=>expect(card).toHaveTextContent("0.00"));
   expect(card).not.toHaveTextContent("+20.00");
 });
