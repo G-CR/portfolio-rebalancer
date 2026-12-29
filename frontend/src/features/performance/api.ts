@@ -6,6 +6,7 @@ export type Contribution = {holding_id:string;symbol:string;name:string;pnl:stri
 export type PerformancePeriod = {
   date_from:string;date_to:string;coverage_from:string|null;coverage_to:string|null;
   pnl:string|null;return_rate:string|null;complete:boolean;reason:string|null;contributions:Contribution[];
+  partial_pnl?:string|null;known_days?:number;total_days?:number;
 };
 export type PerformanceReport = {
   first_snapshot_date:string|null;latest_snapshot_date:string|null;currency:string;methodology:string;

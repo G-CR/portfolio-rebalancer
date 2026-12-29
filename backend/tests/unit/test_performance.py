@@ -105,3 +105,13 @@ def test_links_month_and_year_boundaries_and_retains_contributions():
     assert result.months[0].pnl==D(5)
     assert result.years[0].return_rate==D("0.05")
     assert sum((c.pnl for c in result.summary.contributions),D(0))==result.summary.pnl
+
+def test_unpriced_sale_does_not_hide_verified_daily_amounts_in_period():
+    points=[point(1,"10","100"),point(2,"10","110"),point(3,"5","55"),point(4,"5","60")]
+    report=build_report(points,[flow(3,"unknown",reason="transaction_amount_missing")],day(1),day(2),day(4))
+    assert report.summary.pnl is None
+    assert report.summary.partial_pnl==D(15)
+    assert report.summary.known_days==2
+    assert report.summary.total_days==3
+    assert report.summary.return_rate is None and not report.summary.complete
+    assert sum((c.pnl for c in report.summary.contributions),D(0))==D(15)

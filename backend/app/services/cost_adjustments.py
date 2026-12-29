@@ -130,7 +130,7 @@ async def preview_sell(
 ) -> CostAdjustmentPreviewResponse:
     try:
         holding = await _get_active_holding(session, holding_id)
-        preview = _preview_sell_from_holding(holding, payload)
+        preview = await _sell_preview(session, holding, payload)
         return _preview_response(holding, preview)
     except InvalidOperation as exc:
         raise _numeric_range_error() from exc
@@ -265,7 +265,7 @@ async def _preview_for_confirmation(
         return await _purchase_preview(session, holding, defaults, payload)
     if request.operation == "sell":
         payload = _validate_operation_payload(SellPreviewRequest, request.payload)
-        return _preview_sell_from_holding(holding, payload)
+        return await _sell_preview(session, holding, payload)
     if request.operation == "manual_correction":
         payload = _validate_operation_payload(
             ManualCorrectionPreviewRequest,
@@ -306,7 +306,7 @@ def _preview_purchase_from_holding(
 ) -> PreviewResult:
     _validate_fee_default_save(payload)
     before = _holding_cost_basis(holding)
-    trade_value = payload.quantity * payload.price
+    trade_value = payload.actual_trade_amount if payload.actual_trade_amount is not None else payload.quantity * payload.price
     fee_amount = resolve_fee(
         trade_value=trade_value,
         quantity=payload.quantity,
@@ -317,18 +317,24 @@ def _preview_purchase_from_holding(
     fee_trade_currency = fee_amount if fee_currency == holding.trade_currency else _ZERO
     fee_cny = fee_amount if fee_currency == _CNY else _ZERO
     purchase_fx = fx if fx is not None else _ONE
-    after = _storage_basis(
-        add_purchase(
-            before,
-            Purchase(
-                quantity=payload.quantity,
-                price=payload.price,
-                fx=purchase_fx,
-                fee_trade_currency=fee_trade_currency,
-                fee_cny=fee_cny,
-            ),
+    if payload.broker_average_cost_price is not None:
+        # The broker cost is an independent ledger display value, not a cash flow.
+        after = _normalized_cost_basis(quantity=before.quantity + payload.quantity,
+                                       average_price=payload.broker_average_cost_price)
+    else:
+        # Keep the calculated amount available as an estimate for preview/legacy callers.
+        after = _storage_basis(
+            add_purchase(
+                before,
+                Purchase(
+                    quantity=payload.quantity,
+                    price=payload.price if payload.actual_trade_amount is None else trade_value / payload.quantity,
+                    fx=purchase_fx,
+                    fee_trade_currency=fee_trade_currency,
+                    fee_cny=fee_cny,
+                ),
+            )
         )
-    )
 
     if fee_currency == _CNY:
         fee_amount_cny = fee_amount
@@ -352,6 +358,9 @@ def _preview_purchase_from_holding(
         input_summary={
             "quantity": _decimal_string(payload.quantity),
             "price": _decimal_string(payload.price),
+            "actual_trade_amount": _decimal_string(payload.actual_trade_amount) if payload.actual_trade_amount is not None else None,
+            "trade_date": payload.trade_date.isoformat() if payload.trade_date else None,
+            "broker_average_cost_price": _decimal_string(payload.broker_average_cost_price) if payload.broker_average_cost_price is not None else None,
             "fee_conversion_fx": _decimal_string(fx) if fx is not None else None,
             "fee_currency": fee_currency,
             "commission_rate": _decimal_string(resolved_defaults.rule.commission_rate),
@@ -370,9 +379,16 @@ def _preview_purchase_from_holding(
     )
 
 
+async def _sell_preview(session: AsyncSession, holding: Holding, payload: SellPreviewRequest) -> PreviewResult:
+    fx = (await _fee_conversion_fx(session, holding, holding.trade_currency)
+          if payload.net_proceeds_trade_currency is not None else None)
+    return _preview_sell_from_holding(holding, payload, fx)
+
+
 def _preview_sell_from_holding(
     holding: Holding,
     payload: SellPreviewRequest,
+    fx: Decimal | None = None,
 ) -> PreviewResult:
     before = _holding_cost_basis(holding)
     try:
@@ -388,6 +404,8 @@ def _preview_sell_from_holding(
             },
         ) from exc
 
+    if after.quantity > 0 and payload.broker_average_cost_price is not None:
+        after = _normalized_cost_basis(quantity=after.quantity, average_price=payload.broker_average_cost_price)
     return PreviewResult(
         operation="sell",
         operation_type="SELL",
@@ -397,6 +415,10 @@ def _preview_sell_from_holding(
         note=_normalized_optional_note(payload.note),
         input_summary={
             "quantity": _decimal_string(payload.quantity),
+            "trade_date": payload.trade_date.isoformat() if payload.trade_date else None,
+            "net_proceeds_trade_currency": _decimal_string(payload.net_proceeds_trade_currency) if payload.net_proceeds_trade_currency is not None else None,
+            "reference_fx": _decimal_string(fx) if fx is not None else None,
+            "broker_average_cost_price": _decimal_string(payload.broker_average_cost_price) if payload.broker_average_cost_price is not None else None,
             "note": _normalized_optional_note(payload.note),
         },
     )

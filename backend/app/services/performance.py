@@ -1,7 +1,7 @@
 """Read-only invested-asset price/FX performance from existing snapshots and adjustments.
 
-No schema change, dividend assumption, or backfilled trade FX. Existing cost
-adjustments do not contain sale proceeds; those intervals stay incomplete.
+No schema change, dividend assumption, or backfilled trade FX. Sale proceeds
+are used only when explicitly recorded; older missing intervals stay incomplete.
 """
 from bisect import bisect_left
 from datetime import date, datetime, timedelta
@@ -55,17 +55,37 @@ def adjustment_flows(rows, snapshots) -> list[Flow]:
             continue
         common = dict(on=ordered[i].local_date, holding_id=str(row.holding_id),
                       sequence=seq, symbol=symbol, name=name)
-        if row.operation_type != "PURCHASE":
-            reason = ("transaction_amount_missing" if row.operation_type == "SELL"
-                      else "manual_correction")
-            flows.append(Flow(kind="unknown", reason=reason, **common))
-            continue
         data = row.input_summary
+        # Correcting cost is not a cash flow. The snapshot quantity checks still
+        # protect against an actual change mistakenly recorded as a correction.
+        if row.operation_type in {"MANUAL_CORRECTION", "RESTORE"} and row.before_quantity == row.after_quantity:
+            continue
+        if row.operation_type == "SELL":
+            proceeds = _decimal(data.get("net_proceeds_trade_currency"))
+            quantity = _decimal(data.get("quantity"))
+            fx = ONE if currency == "CNY" else _decimal(data.get("reference_fx"))
+            if proceeds is None or proceeds < ZERO:
+                flows.append(Flow(kind="unknown", reason="transaction_amount_missing", **common))
+            elif quantity is None or quantity <= ZERO or row.before_quantity - row.after_quantity != quantity:
+                flows.append(Flow(kind="unknown", reason="quantity_mismatch", **common))
+            elif fx is None or fx <= ZERO:
+                flows.append(Flow(kind="unknown", reason="reference_fx_missing", **common))
+            else:
+                flows.append(Flow(kind="sale", quantity=quantity, price=proceeds / quantity,
+                                  cash=proceeds * fx, fx=fx, **common))
+            continue
+        if row.operation_type != "PURCHASE":
+            flows.append(Flow(kind="unknown", reason="manual_correction", **common))
+            continue
         quantity = _decimal(data.get("quantity"))
         price = _decimal(data.get("price"))
         if (quantity is None or quantity <= ZERO or price is None or price <= ZERO
                 or row.after_quantity - row.before_quantity != quantity):
             flows.append(Flow(kind="unknown", reason="quantity_mismatch", **common))
+            continue
+        gross = _decimal(data.get("actual_trade_amount")) if data.get("actual_trade_amount") is not None else quantity * price
+        if gross is None or gross <= ZERO:
+            flows.append(Flow(kind="unknown", reason="transaction_amount_missing", **common))
             continue
         fx = ONE if currency == "CNY" else _decimal(data.get("fee_conversion_fx"))
         fee = _decimal(data.get("resolved_fee_cny"))
@@ -79,8 +99,8 @@ def adjustment_flows(rows, snapshots) -> list[Flow]:
         if fx is None or fx <= ZERO or fee is None or fee < ZERO:
             flows.append(Flow(kind="unknown", reason="reference_fx_missing", **common))
             continue
-        flows.append(Flow(kind="purchase", quantity=quantity, price=price,
-                          cash=-(quantity * price * fx + fee), fx=fx, **common))
+        flows.append(Flow(kind="purchase", quantity=quantity, price=gross / quantity,
+                          cash=-(gross * fx + fee), fx=fx, **common))
     return flows
 
 

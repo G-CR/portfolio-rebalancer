@@ -48,6 +48,7 @@ async function fillTransaction(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByRole("textbox", { name: "新增份额" }), "5.000000000001");
   expect(screen.getByLabelText(/成交日期/)).toHaveValue(currentLocalDate());
   await user.type(screen.getByRole("textbox", { name: "成交价" }), "650.200000000001");
+  await user.type(screen.getByRole("textbox", { name: "券商最新平均成本价" }), "620.123456");
 }
 
 describe("PurchaseDrawer", () => {
@@ -95,7 +96,7 @@ describe("PurchaseDrawer", () => {
     expect(confirmBodies[0]).toMatchObject({
       expected_version: 1,
       operation: "purchase",
-      payload: { quantity: "5.000000000001", actual_fee: "2.300000000001" },
+      payload: { quantity: "5.000000000001", actual_fee: "2.300000000001", broker_average_cost_price: "620.123456" },
     });
   }, 15_000);
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 from decimal import Decimal
 from typing import Any, Literal
 from uuid import UUID
@@ -104,11 +105,31 @@ class CostAdjustmentCollectionResponse(BaseModel):
     items: list[CostAdjustmentHistoryItemResponse]
 
 
-class PurchasePreviewRequest(BaseModel):
+class TradeMetadata(BaseModel):
+    model_config = ConfigDict(frozen=True, str_strip_whitespace=True)
+
+    trade_date: date | None = None
+    broker_average_cost_price: DecimalString | None = None
+
+    @field_validator("trade_date")
+    @classmethod
+    def validate_trade_date(cls, value: date | None) -> date | None:
+        if value is not None and value > datetime.now(ZoneInfo("Asia/Shanghai")).date():
+            raise ValueError("Trade date cannot be in the future.")
+        return value
+
+    @field_validator("broker_average_cost_price")
+    @classmethod
+    def validate_broker_cost(cls, value: Decimal | None) -> Decimal | None:
+        return None if value is None else _ensure_non_negative(value, "broker_average_cost_price")
+
+
+class PurchasePreviewRequest(TradeMetadata):
     model_config = ConfigDict(frozen=True, str_strip_whitespace=True)
 
     quantity: DecimalString
     price: DecimalString
+    actual_trade_amount: DecimalString | None = None
     fee_currency: str | None = None
     commission_rate: DecimalString | None = None
     minimum_commission: DecimalString | None = None
@@ -124,6 +145,11 @@ class PurchasePreviewRequest(BaseModel):
         if value is None:
             return None
         return value.upper()
+
+    @field_validator("actual_trade_amount")
+    @classmethod
+    def validate_trade_amount(cls, value: Decimal | None) -> Decimal | None:
+        return None if value is None else _ensure_positive(value, "actual_trade_amount")
 
     @field_validator("quantity", "price")
     @classmethod
@@ -146,11 +172,17 @@ class PurchasePreviewRequest(BaseModel):
         return _ensure_non_negative(value, info.field_name)
 
 
-class SellPreviewRequest(BaseModel):
+class SellPreviewRequest(TradeMetadata):
     model_config = ConfigDict(frozen=True, str_strip_whitespace=True)
 
     quantity: DecimalString
+    net_proceeds_trade_currency: DecimalString | None = None
     note: str | None = None
+
+    @field_validator("net_proceeds_trade_currency")
+    @classmethod
+    def validate_net_proceeds(cls, value: Decimal | None) -> Decimal | None:
+        return None if value is None else _ensure_non_negative(value, "net_proceeds_trade_currency")
 
     @field_validator("quantity")
     @classmethod

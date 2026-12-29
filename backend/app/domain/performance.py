@@ -66,6 +66,10 @@ class Period:
     complete: bool = False
     reason: str | None = None
     contributions: tuple[Contribution, ...] = ()
+    # A separately labelled subtotal; never substitute it for complete P&L.
+    partial_pnl: Decimal | None = None
+    known_days: int = 0
+    total_days: int = 0
 
 
 @dataclass(frozen=True)
@@ -175,6 +179,20 @@ def build_report(points: Iterable[Point], flows: Iterable[Flow], opened_on: date
     daily_map = {day.date_from: day for day in date_rows}
     chronological = sorted(by_date)
 
+    def partial(a: date, b: date, reason: str | None) -> Period:
+        known = [daily_map[a + DAY * n] for n in range((b - a).days + 1)
+                 if daily_map[a + DAY * n].pnl is not None]
+        contributions: dict[str, Contribution] = {}
+        for row in known:
+            for contribution in row.contributions:
+                prev = contributions.get(contribution.holding_id)
+                contributions[contribution.holding_id] = replace(
+                    contribution, pnl=contribution.pnl + (prev.pnl if prev else ZERO))
+        return Period(a, b, reason=reason,
+                      contributions=tuple(sorted(contributions.values(), key=lambda c: (-abs(c.pnl), c.holding_id))),
+                      partial_pnl=sum((r.pnl for r in known), ZERO) if known else None,
+                      known_days=len(known), total_days=(b - a).days + 1)
+
     def period(a: date, b: date) -> Period:
         # Do not attribute a gap spanning before the requested window to this window.
         baseline_date = a - DAY
@@ -183,10 +201,10 @@ def build_report(points: Iterable[Point], flows: Iterable[Flow], opened_on: date
                                   and (opened_on is None or x >= opened_on)), None)
         terminal_date = next((x for x in reversed(chronological) if a <= x <= b), None)
         if baseline_date is None or terminal_date is None or baseline_date >= terminal_date:
-            return missing(a, b, "snapshot_missing")
+            return partial(a, b, "snapshot_missing")
         result = calculate_period(by_date[baseline_date], by_date[terminal_date], rows, opened_on)
         if result.pnl is None:
-            return replace(result, date_from=a, date_to=b)
+            return partial(a, b, result.reason)
         actual_start = baseline_date + DAY
         wanted = [daily_map.get(actual_start + DAY * n) for n in range((terminal_date - baseline_date).days)]
         linked = ONE
@@ -201,7 +219,9 @@ def build_report(points: Iterable[Point], flows: Iterable[Flow], opened_on: date
         linked_rate = (wanted[0].return_rate if len(wanted) == 1 and wanted[0] is not None
                        else None if linked is None else linked - ONE)
         return replace(result, date_from=a, date_to=b, return_rate=linked_rate,
-                       complete=full_window and linked is not None, reason=reason)
+                       complete=full_window and linked is not None, reason=reason,
+                       known_days=sum(row is not None and row.pnl is not None for row in wanted),
+                       total_days=(b - a).days + 1)
 
     months, years = [], []
     d = start

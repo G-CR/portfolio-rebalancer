@@ -43,6 +43,8 @@ export function PurchaseDrawer({ holding, open, onClose, onUpdated }: Props) {
   const [quantity, setQuantity] = useState("");
   const [tradeDate, setTradeDate] = useState(today);
   const [price, setPrice] = useState("");
+  const [brokerCost, setBrokerCost] = useState("");
+  const [actualTradeAmount, setActualTradeAmount] = useState("");
   const [feeMode, setFeeMode] = useState<FeeMode>("estimated");
   const [feeCurrency, setFeeCurrency] = useState(holding.trade_currency);
   const [commissionRate, setCommissionRate] = useState("0");
@@ -76,6 +78,9 @@ export function PurchaseDrawer({ holding, open, onClose, onUpdated }: Props) {
   const payload = useMemo<PurchasePayload>(() => ({
     quantity,
     price,
+    actual_trade_amount: actualTradeAmount.trim() || null,
+    trade_date: tradeDate || null,
+    broker_average_cost_price: brokerCost.trim() || null,
     fee_currency: feeCurrency || null,
     commission_rate: commissionRate || null,
     minimum_commission: minimumCommission || null,
@@ -84,11 +89,11 @@ export function PurchaseDrawer({ holding, open, onClose, onUpdated }: Props) {
     actual_fee: feeMode === "actual" ? actualFee || null : null,
     save_fee_defaults: saveDefaults,
     note: note.trim() || null,
-  }), [actualFee, commissionRate, feeCurrency, feeMode, fixedFee, minimumCommission, note, perShareFee, price, quantity, saveDefaults]);
-  const validInputs = Boolean(quantity && price && (feeMode === "estimated" || actualFee));
+  }), [actualFee, commissionRate, feeCurrency, feeMode, fixedFee, minimumCommission, note, perShareFee, price, quantity, saveDefaults, tradeDate, brokerCost, actualTradeAmount]);
+  const validInputs = Boolean(quantity && price && tradeDate && (feeMode === "estimated" || actualFee));
   const auto = useAutomaticPreview(payload, open && defaultsApplied && validInputs, previewMutation.mutateAsync);
   const preview = auto.preview;
-  const canConfirm = Boolean(preview && previewIdentityMatches(preview) && !confirmMutation.isPending);
+  const canConfirm = Boolean(brokerCost.trim() && preview && previewIdentityMatches(preview) && !confirmMutation.isPending);
 
   async function confirm() {
     if (!preview || !canConfirm) return;
@@ -134,9 +139,12 @@ export function PurchaseDrawer({ holding, open, onClose, onUpdated }: Props) {
           <div className={styles.sectionHeading}><span className={styles.step}>01</span><div><h3>本次成交</h3><p>输入券商确认的成交数据。</p></div></div>
           <div className={styles.fieldGrid}>
             <FormField label="新增份额" required><input type="text" inputMode="decimal" value={quantity} onChange={(event) => setQuantity(event.target.value)} /></FormField>
-            <FormField label="成交日期" required><input type="date" value={tradeDate} onChange={(event) => setTradeDate(event.target.value)} /></FormField>
+            <FormField label="成交日期" required><input type="date" max={today()} value={tradeDate} onChange={(event) => setTradeDate(event.target.value)} /></FormField>
             <FormField label="成交价" required suffix={holding.trade_currency}><input type="text" inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} /></FormField>
+            <FormField label="实际成交总额（不含费用）" suffix={holding.trade_currency}><input type="text" inputMode="decimal" value={actualTradeAmount} onChange={event => setActualTradeAmount(event.target.value)} /></FormField>
+            <FormField label="券商最新平均成本价" required suffix={holding.trade_currency}><input type="text" inputMode="decimal" value={brokerCost} onChange={(event) => setBrokerCost(event.target.value)} /></FormField>
           </div>
+          <p className={styles.muted}>填写券商显示的成交后平均成本价，未填不可确认；若成交均价有舍入，可填写不含手续费的实际成交总额，否则按份额×成交价核算。</p>
         </section>
 
         <section className={styles.drawerSection}>

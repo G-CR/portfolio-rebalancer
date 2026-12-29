@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 
 import { ApiError } from "../../api/client";
 import type { Holding, SellPayload } from "../../api/types";
+import { shanghaiDate } from "../snapshots/dateTime";
 import { FormField } from "../../components/FormField/FormField";
 import { WorkDrawer } from "../../components/WorkDrawer/WorkDrawer";
 import { isStaleCostPreview, useConfirmAdjustment, useSellPreview } from "./api";
@@ -16,15 +17,20 @@ export function SaleDrawer({ holding, open, onClose, onUpdated }: Props) {
   const previewMutation = useSellPreview(holding.id);
   const confirmMutation = useConfirmAdjustment<SellPayload>(holding.id);
   const [quantity, setQuantity] = useState("");
+  const [tradeDate, setTradeDate] = useState(shanghaiDate);
+  const [netProceeds, setNetProceeds] = useState("");
+  const [brokerCost, setBrokerCost] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const payload = useMemo<SellPayload>(() => ({ quantity, note: note.trim() || null }), [note, quantity]);
-  const auto = useAutomaticPreview(payload, open && Boolean(quantity), previewMutation.mutateAsync);
+  const payload = useMemo<SellPayload>(() => ({ quantity, trade_date: tradeDate || null,
+    net_proceeds_trade_currency: netProceeds.trim() || null, broker_average_cost_price: brokerCost.trim() || null,
+    note: note.trim() || null }), [note, quantity, tradeDate, netProceeds, brokerCost]);
+  const auto = useAutomaticPreview(payload, open && Boolean(quantity && tradeDate && netProceeds.trim()), previewMutation.mutateAsync);
   const preview = auto.preview;
   const canConfirm = Boolean(preview && previewIdentityMatches(preview));
 
   async function confirm() {
-    if (!preview) return;
+    if (!preview || !canConfirm) return;
     setError(null);
     try {
       await confirmMutation.mutateAsync({ expected_version: preview.holding_version, operation: "sell", payload });
@@ -50,8 +56,13 @@ export function SaleDrawer({ holding, open, onClose, onUpdated }: Props) {
         <div className={styles.identityStrip}><strong>{holding.symbol}</strong><span>{holding.name}</span><span>当前份额 {holding.quantity}</span></div>
         {error ? <div className={styles.alert} role="alert">{error}</div> : null}
         <section className={styles.drawerSection}>
-          <div className={styles.sectionHeading}><span className={styles.step}>01</span><div><h3>卖出份额</h3><p>卖出只减少当前份额，保留剩余持仓的平均成本价。</p></div></div>
+          <div className={styles.sectionHeading}><span className={styles.step}>01</span><div><h3>卖出份额</h3><p>记录扣除手续费后的实收金额，用于阶段收益；剩余持仓平均成本价可按券商填写。</p></div></div>
           <FormField label="卖出份额" required><input type="text" inputMode="decimal" value={quantity} onChange={(event) => setQuantity(event.target.value)} /></FormField>
+          <div className={styles.fieldGrid}>
+            <FormField label="成交日期" required><input type="date" max={shanghaiDate()} value={tradeDate} onChange={event => setTradeDate(event.target.value)} /></FormField>
+            <FormField label="实际到账金额" required suffix={holding.trade_currency}><input type="text" inputMode="decimal" value={netProceeds} onChange={event => setNetProceeds(event.target.value)} /></FormField>
+            <FormField label="券商剩余平均成本价" suffix={holding.trade_currency}><input type="text" inputMode="decimal" value={brokerCost} onChange={event => setBrokerCost(event.target.value)} /></FormField>
+          </div>
           <FormField label="调整备注"><textarea value={note} onChange={(event) => setNote(event.target.value)} /></FormField>
         </section>
         {auto.pending ? <p role="status">正在计算调整结果…</p> : null}

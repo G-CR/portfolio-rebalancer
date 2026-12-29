@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { renderWithProviders } from "./testProviders";
@@ -53,4 +53,13 @@ describe("PerformancePage", () => {
     expect(button).toHaveTextContent("—");
     expect(button).not.toHaveTextContent("+0");
   });
+});
+
+it("labels known subtotal rather than pretending it is complete monthly return", async () => {
+  const part = {...row(month,today,null,null,"transaction_amount_missing"), partial_pnl:"15", known_days:2, total_days:3};
+  renderWithProviders(<PerformancePage/>, {handlers:[http.get("/api/performance", () => HttpResponse.json({...report,summary:part,months:[part]}))]});
+  const card=await screen.findByRole("button",{name:/本月收益/});
+  await waitFor(()=>expect(card).toHaveTextContent("+15.00"));
+  expect(card).toHaveTextContent("已核算部分 2/3 天");
+  expect(card).not.toHaveTextContent("+1.50%");
 });

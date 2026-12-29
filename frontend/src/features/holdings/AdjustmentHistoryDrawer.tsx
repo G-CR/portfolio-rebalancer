@@ -98,6 +98,9 @@ export function AdjustmentHistoryDrawer({ holding, open, onClose, onUpdated }: P
               <article className={styles.historyItem} key={item.id} aria-label={operationNames[item.operation_type] ?? item.operation_type}>
                 <header><strong>{operationNames[item.operation_type] ?? item.operation_type}</strong><time dateTime={item.created_at}>{formatTime(item.created_at)}</time></header>
                 <div className={styles.historyChange}><HistoryBasis label="调整前" item={item.before} /><span aria-hidden="true">→</span><HistoryBasis label="调整后" item={item.after} /></div>
+                {typeof item.input_summary.trade_date === "string" && <p className={styles.historyNote}>成交日期 {item.input_summary.trade_date}</p>}
+                {typeof item.input_summary.net_proceeds_trade_currency === "string" && <p className={styles.historyNote}>实际到账 {item.input_summary.net_proceeds_trade_currency} {holding.trade_currency}</p>}
+                {typeof item.input_summary.broker_average_cost_price === "string" && <p className={styles.historyNote}>券商成本价 {item.input_summary.broker_average_cost_price} {holding.trade_currency}</p>}
                 <p className={styles.historyNote}>{item.note || "无备注"}</p>
                 <button className={styles.restoreButton} type="button" onClick={() => void beginRestore(item)}><RotateCcw size={15} aria-hidden="true" />恢复到此状态</button>
               </article>

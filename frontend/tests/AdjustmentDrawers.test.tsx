@@ -34,6 +34,7 @@ describe("sale, correction, and history drawers", () => {
     });
 
     await user.type(screen.getByRole("textbox", { name: "卖出份额" }), "2");
+    await user.type(screen.getByRole("textbox", { name: "实际到账金额" }), "1000.50");
     await waitFor(() => expect(screen.getByRole("button", { name: "确认卖出调整" })).toBeEnabled());
     expect(screen.queryByText(/已实现|realized/i)).not.toBeInTheDocument();
   });
@@ -62,6 +63,7 @@ describe("sale, correction, and history drawers", () => {
     queryClient.setQueryData(costAdjustmentsQueryKey(holdingFixture.id), { items: [] });
 
     await user.type(screen.getByRole("textbox", { name: "卖出份额" }), "2");
+    await user.type(screen.getByRole("textbox", { name: "实际到账金额" }), "1000.50");
     await waitFor(() => expect(screen.getByRole("button", { name: "确认卖出调整" })).toBeEnabled());
     await user.click(screen.getByRole("button", { name: "确认卖出调整" }));
 

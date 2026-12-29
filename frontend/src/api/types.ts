@@ -290,6 +290,9 @@ export interface CostAdjustmentCollection {
 export interface PurchasePayload {
   quantity: DecimalString;
   price: DecimalString;
+  actual_trade_amount?: DecimalString | null;
+  trade_date?: string | null;
+  broker_average_cost_price?: DecimalString | null;
   fee_currency: string | null;
   commission_rate: DecimalString | null;
   minimum_commission: DecimalString | null;
@@ -302,6 +305,9 @@ export interface PurchasePayload {
 
 export interface SellPayload {
   quantity: DecimalString;
+  trade_date?: string | null;
+  net_proceeds_trade_currency?: DecimalString | null;
+  broker_average_cost_price?: DecimalString | null;
   note: string | null;
 }
 

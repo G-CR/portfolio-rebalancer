@@ -25,6 +25,9 @@ class PeriodPerformanceResponse(BaseModel):
     complete: bool
     reason: str | None
     contributions: list[ContributionResponse]
+    partial_pnl: DecimalString | None = None
+    known_days: int = 0
+    total_days: int = 0
 
 
 class PerformanceResponse(BaseModel):

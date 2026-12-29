@@ -93,3 +93,33 @@ async def test_api_is_read_only_and_date_range_is_validated(monkeypatch):
         assert (await client.get("/api/performance?from_date=2026-12-01&to_date=2026-12-02")).status_code==200
         assert (await client.get("/api/performance?from_date=2026-12-05&to_date=2026-12-02")).status_code==422
         assert (await client.post("/api/performance")).status_code==405
+
+def test_broker_cost_only_corrections_never_interrupt_real_returns():
+    a,b=snap(2,10,100),snap(3,10,110)
+    row=trade(2,"MANUAL_CORRECTION")
+    row[0].after_quantity=row[0].before_quantity
+    row[0].input_summary={"quantity":"10","average_cost_price":"9.123"}
+    flows=adjustment_flows([row],[a,b])
+    assert flows==[]
+    result=calculate_period(snapshot_point(a),snapshot_point(b),flows,a.local_date)
+    assert result.pnl==D(10) and result.return_rate==D("0.1")
+
+
+def test_sale_with_actual_net_proceeds_is_not_cost_basis_dependent():
+    a,b=snap(2,10,100),snap(3,5,60)
+    row=trade(2,"SELL")
+    row[0].after_quantity=D(5)
+    row[0].input_summary={"quantity":"5","net_proceeds_trade_currency":"59","reference_fx":"1","broker_average_cost_price":"1"}
+    rows=adjustment_flows([row],[a,b])
+    result=calculate_period(snapshot_point(a),snapshot_point(b),rows,a.local_date)
+    assert result.pnl==D(19)
+    assert rows[0].cash==D(59)
+
+def test_actual_gross_buy_amount_takes_priority_over_rounded_execution_quote():
+    a,b=snap(2),snap(3,11,112)
+    row=trade(2)
+    row[0].input_summary["actual_trade_amount"]="10.04"
+    row[0].input_summary["broker_average_cost_price"]="8.777"
+    rows=adjustment_flows([row],[a,b])
+    assert rows[0].cash==D("-11.04")
+    assert calculate_period(snapshot_point(a),snapshot_point(b),rows,a.local_date).pnl==D("0.96")
