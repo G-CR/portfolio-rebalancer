@@ -3,7 +3,7 @@ import { ledgerRoot } from "../ledger/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiRequest, jsonBody } from "../../api/client";
-import { portfolioAnalyticsKey } from "../../api/queryKeys";
+import { portfolioAnalyticsKey, performanceQueryRoot } from "../../api/queryKeys";
 import { holdingsQueryRoot } from "../holdings/api";
 import { snapshotsQueryRoot } from "../snapshots/api";
 import type { MarketDataCollection, MarketDataStatus } from "../../api/types";
@@ -44,6 +44,7 @@ export function useRefreshMarketData() {
       }
       void queryClient.invalidateQueries({ queryKey: holdingsQueryRoot });
       void queryClient.invalidateQueries({ queryKey: snapshotsQueryRoot });
+      void queryClient.invalidateQueries({ queryKey: performanceQueryRoot });
     },
   });
 }

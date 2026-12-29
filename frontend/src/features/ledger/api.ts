@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest, jsonBody } from '../../api/client';
-import { portfolioAnalyticsKey } from '../../api/queryKeys';
+import { portfolioAnalyticsKey, performanceQueryRoot } from '../../api/queryKeys';
 
 export type LedgerKind = 'purchase' | 'sale' | 'dividend' | 'split' | 'manual_correction';
 export type LedgerEntry = {
@@ -42,7 +42,7 @@ export function useLedgerEntries(filters: Record<string, string>) {
 export function useLedgerWrite<T>(path: string, refresh = false) {
   const client = useQueryClient();
   return useMutation({mutationFn: (payload: object) => apiRequest<T>(`/api/ledger/${path}`, {method: 'POST', body: jsonBody(payload)}),
-    onSuccess: () => { if (refresh) { void client.invalidateQueries({queryKey: ledgerRoot}); void client.invalidateQueries({queryKey: ['holdings']}); void client.invalidateQueries({queryKey: portfolioAnalyticsKey}); void client.invalidateQueries({queryKey: ['cost-adjustments']}); }} });
+    onSuccess: () => { if (refresh) { void client.invalidateQueries({queryKey: performanceQueryRoot}); void client.invalidateQueries({queryKey: ledgerRoot}); void client.invalidateQueries({queryKey: ['holdings']}); void client.invalidateQueries({queryKey: portfolioAnalyticsKey}); void client.invalidateQueries({queryKey: ['cost-adjustments']}); }} });
 }
 export function shanghaiDate() {
   const parts = new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit'}).formatToParts(new Date());
