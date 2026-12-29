@@ -102,7 +102,7 @@ export function HoldingsMarketDataNotice({ items }: { items: PortfolioIncomplete
         <span>{symbols} 行情获取失败。{reason}。</span>
       </div>
       <div className={styles.actions}>
-        <button type="button" disabled={phase === "pending"} onClick={() => void runRefresh()}>
+        <button type="button" onClick={() => void runRefresh()}>
           <RefreshCw size={14} aria-hidden="true" />立即重试
         </button>
         <button type="button" onClick={() => navigate(`/data-sources?override=${encodeURIComponent(firstItem.key)}`)}>

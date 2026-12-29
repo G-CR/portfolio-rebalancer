@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { performanceQueryRoot } from "../../api/queryKeys";
 import { apiRequest, jsonBody } from "../../api/client";
 import type { SnapshotCollection, SnapshotDetail, SnapshotType } from "../../api/types";
 
@@ -65,6 +66,7 @@ export function useCreateManualSnapshot() {
     }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: snapshotsQueryRoot });
+      void queryClient.invalidateQueries({ queryKey: performanceQueryRoot });
     },
   });
 }

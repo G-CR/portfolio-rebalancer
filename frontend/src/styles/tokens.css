@@ -1,14 +1,18 @@
 :root {
-  --color-ground: #eef2ee;
-  --color-surface: #fbfcfa;
-  --color-ink: #18221d;
-  --color-actual: #2f5da8;
-  --color-fx: #c94a3a;
-  --color-target: #926d19;
-  --color-planned: #2e7458;
-  --color-rule: #cbd4ce;
-  --color-muted: rgb(24 34 29 / 64%);
-  --color-subtle: rgb(24 34 29 / 8%);
+  --color-ground: #f5f5f7;
+  --color-surface: #ffffff;
+  --color-ink: #1d1d1f;
+  --color-actual: #0066cc;
+  --color-fx: #bc432f;
+  --color-target: #895e10;
+  --color-planned: #08755d;
+  --color-rule: #e4e4e8;
+  --color-muted: #626268;
+  --color-subtle: #efeff2;
+  --panel-shadow: 0 4px 16px #00000008, 0 1px 3px #0000000a;
+  --color-gain: #c32938;
+  --color-loss: #00774f;
+  --color-warning: #a54c00;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -16,11 +20,11 @@
   --space-5: 20px;
   --space-6: 24px;
   --space-7: 28px;
-  --sidebar-width: 188px;
+  --sidebar-width: 202px;
   --topbar-height: 66px;
   --control-height: 36px;
-  --radius: 3px;
+  --radius: 10px;
   --focus-ring: 0 0 0 3px rgb(47 93 168 / 24%);
-  --font-ui: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --font-data: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-data: var(--font-ui);
 }

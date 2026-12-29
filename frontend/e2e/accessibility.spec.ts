@@ -30,6 +30,7 @@ test("reduced motion removes calibration marker transitions", async ({ page }) =
   await seedPortfolio(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
+  await page.getByRole("button", { name: "校准尺" }).click();
   const duration = await page.getByTestId("actual-marker").first().evaluate((element) => getComputedStyle(element).transitionDuration);
   expect(Number.parseFloat(duration)).toBeLessThanOrEqual(0.001);
 });

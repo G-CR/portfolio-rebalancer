@@ -2,7 +2,7 @@ import { Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { ApiError } from "../../api/client";
-import type { AssetClass, HoldingCreate } from "../../api/types";
+import type { AssetClass, HoldingCreate, ProviderName } from "../../api/types";
 import { FormField } from "../../components/FormField/FormField";
 import { WorkDrawer } from "../../components/WorkDrawer/WorkDrawer";
 import { useCreateHolding } from "./api";
@@ -42,7 +42,7 @@ export function AddHoldingDrawer({ assetClasses, open, onClose, onCreated }: Pro
   const [averageCost, setAverageCost] = useState("0");
   const [lotSize, setLotSize] = useState("1");
   const [precision, setPrecision] = useState("0");
-  const [preferredDataSource, setPreferredDataSource] = useState("");
+  const [preferredDataSource, setPreferredDataSource] = useState<ProviderName | "">("");
   const [preferred, setPreferred] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -138,7 +138,7 @@ export function AddHoldingDrawer({ assetClasses, open, onClose, onCreated }: Pro
           <summary>高级设置</summary>
           <div className={styles.advancedSettingsContent}>
             <div className={styles.fieldGrid}>
-              <FormField label="首选行情来源"><select value={preferredDataSource} onChange={(event) => setPreferredDataSource(event.target.value)}><option value="">跟随全局优先级</option><option value="yahoo">Yahoo Finance</option><option value="sina">新浪财经</option><option value="akshare">AKShare</option><option value="tushare">Tushare</option><option value="alpha_vantage">Alpha Vantage</option></select></FormField>
+              <FormField label="首选行情来源"><select value={preferredDataSource} onChange={(event) => setPreferredDataSource(event.target.value as ProviderName | "")}><option value="">跟随全局优先级</option><option value="yahoo">Yahoo Finance</option><option value="sina">新浪财经</option><option value="akshare">AKShare</option><option value="tushare">Tushare</option><option value="alpha_vantage">Alpha Vantage</option></select></FormField>
               <FormField label="最小交易单位" required><input type="text" inputMode="decimal" value={lotSize} onChange={(event) => setLotSize(event.target.value)} /></FormField>
               <FormField label="份额小数位" required><input type="text" inputMode="numeric" value={precision} onChange={(event) => setPrecision(event.target.value)} /></FormField>
             </div>

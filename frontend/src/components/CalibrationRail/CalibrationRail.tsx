@@ -1,3 +1,4 @@
+import { assetColor } from "../../features/analytics/palette";
 import styles from "./CalibrationRail.module.css";
 
 type CalibrationRailProps = {
@@ -94,10 +95,10 @@ export function CalibrationRail({
     <article className={styles.calibration} aria-label={`${assetName}资产校准尺`}>
       <header className={styles.header}>
         <div>
-          <h3>{assetName}</h3>
+          <h3><i className="asset-dot" style={{ background: assetColor(assetName) }} />{assetName}</h3>
           <span className={styles.targetText}>目标 {targetText ?? formatPercent(target)}</span>
         </div>
-        <strong className={styles.deviation}>{deviationText ?? formatDeviation(actual - target)}</strong>
+        <strong className={styles.deviation} style={{ color: Math.abs(actual - target) > tolerance + 1e-10 ? "var(--color-warning)" : "var(--color-muted)" }}>{deviationText ?? formatDeviation(actual - target)}</strong>
       </header>
 
       <div className={styles.scaleLabels} aria-hidden="true">

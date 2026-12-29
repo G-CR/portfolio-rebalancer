@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 
 import { DashboardPage } from "../src/pages/DashboardPage";
@@ -13,8 +13,10 @@ describe("DashboardPage", () => {
     });
 
     const decision = await screen.findByRole("heading", { name: "配置在目标区间内" });
-    const value = screen.getByText("1,268,420");
+    const value = screen.getByText("1,268,420.00");
     expect(decision.compareDocumentPosition(value) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("table", { name: "各类资产占比对比" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "校准尺" }));
     expect(screen.getAllByLabelText(/资产校准尺$/)).toHaveLength(5);
     expect(screen.getByText("浮动盈亏")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "数据状态" })).toBeInTheDocument();
@@ -32,7 +34,7 @@ describe("DashboardPage", () => {
     });
 
     expect((await screen.findAllByText("数据已过期")).length).toBeGreaterThan(0);
-    expect(screen.getByText("1,268,420")).toBeInTheDocument();
+    expect(screen.getByText("1,268,420.00")).toBeInTheDocument();
     const status = screen.getByRole("heading", { name: "数据状态" }).closest("section")!;
     expect(within(status).queryByText("590.42")).not.toBeInTheDocument();
     expect(within(status).getAllByText("数据已过期")).toHaveLength(2);
@@ -57,6 +59,7 @@ describe("DashboardPage", () => {
     });
 
     expect(await screen.findByText("允许偏离 ±0.2pp")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "校准尺" }));
     expect(screen.getByText("目标 0.2%")).toBeInTheDocument();
     expect(screen.getByText("实际 0.3%")).toBeInTheDocument();
     expect(screen.getByText("+0.1pp")).toBeInTheDocument();
@@ -92,4 +95,20 @@ describe("DashboardPage", () => {
 
     expect(await screen.findByRole("link", { name: "添加第一个持仓" })).toHaveAttribute("href", "/holdings");
   });
+});
+
+
+it("marks only allocations outside tolerance and keeps drift separate from P&L", async () => {
+  const portfolio = {
+    ...portfolioFixture,
+    tolerance: "0.02",
+    asset_classes: portfolioFixture.asset_classes.map((item, index) => ({
+      ...item, drift: index === 0 ? "-0.021" : "0.02",
+    })),
+  };
+  renderWithProviders(<DashboardPage />, {
+    handlers: [http.get("/api/analytics/portfolio", () => HttpResponse.json(portfolio))],
+  });
+  expect(await screen.findByText("超限 −2.1pp")).toBeVisible();
+  expect(screen.getAllByText("+2.0pp")).toHaveLength(4);
 });

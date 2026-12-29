@@ -7,6 +7,7 @@ import { DashboardPage } from "../pages/DashboardPage";
 import { HoldingsPage } from "../pages/HoldingsPage";
 import { MarketDataPage } from "../pages/MarketDataPage";
 import { PnlPage } from "../pages/PnlPage";
+import { PerformancePage } from "../pages/PerformancePage";
 import { RebalancePage } from "../pages/RebalancePage";
 import { SnapshotsPage } from "../pages/SnapshotsPage";
 import { APP_ROUTES } from "./navigation";
@@ -58,6 +59,8 @@ const router = createBrowserRouter([
             ? <HoldingsPage />
             : route.path === "/analysis"
               ? <PnlPage />
+              : route.path === "/performance"
+              ? <PerformancePage />
               : route.path === "/rebalance"
                 ? <RebalancePage />
               : route.path === "/history"

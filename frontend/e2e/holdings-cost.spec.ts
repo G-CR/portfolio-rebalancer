@@ -209,3 +209,21 @@ test("fully replaces SPY with VOO and retains archived SPY", async ({ page }) =>
   await expect(suggestion).toBeVisible();
   await expect(suggestion).toContainText("Vanguard S&P 500 ETF");
 });
+
+
+test("holding search matches symbols and accounts and can be cleared", async ({ page }) => {
+  await seedPortfolio(page, "balanced", { holdings: [
+    holdingFixture, { ...holdingFixture, id: "extra", symbol: "QQQ", account_name: "成长账户", name: "Invesco" },
+  ] });
+  await page.goto("/holdings");
+  const search = page.getByRole("searchbox", { name: "搜索持仓" });
+  await search.fill(" spy ");
+  await expect(page.getByRole("button", { name: "追加买入 SPY" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "追加买入 QQQ" })).toHaveCount(0);
+  await search.fill("成长");
+  await expect(page.getByRole("button", { name: "追加买入 QQQ" })).toBeVisible();
+  await search.fill("不存在");
+  await expect(page.getByText("没有匹配的持仓，请更换关键词。")).toBeVisible();
+  await page.getByRole("button", { name: "清除搜索" }).click();
+  await expect(page.getByRole("button", { name: /追加买入 / })).toHaveCount(2);
+});

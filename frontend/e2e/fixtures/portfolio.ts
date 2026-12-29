@@ -51,6 +51,17 @@ export async function seedPortfolio(
     const url = new URL(route.request().url());
     const path = url.pathname;
     if (!path.startsWith("/api/")) return route.continue();
+    if (path === "/api/snapshots") {
+      const items = Array.from({ length: 180 }, (_, i) => {
+        const date = new Date(Date.UTC(2026, 0, 1 + i * 2));
+        return {
+          id: String(i), data_complete: true, captured_at: date.toISOString(), local_date: date.toISOString().slice(0, 10),
+          total_market_value_cny: String(Math.round(1020000 + i * 1350 + 26000 * Math.sin(i / 13) + 8200 * Math.sin(i / 3) + 6000 * Math.sin(i * 22.3))),
+        };
+      });
+      const page = Number(url.searchParams.get("page") ?? 1);
+      return route.fulfill({ json: { page, total: items.length, items: items.slice((page - 1) * 100, page * 100) } });
+    }
     if (path === "/api/asset-classes") return route.fulfill({ json: assetClassFixtures });
     if (path === "/api/holdings" && route.request().method() === "GET") {
       const includeArchived = url.searchParams.get("include_archived") === "true";
@@ -97,7 +108,10 @@ export async function seedPortfolio(
       return route.fulfill({ json: rebalanceDefaults });
     }
     if (path === "/api/settings/rebalance-defaults") return route.fulfill({ json: rebalanceDefaults });
-    if (path === "/api/rebalance/preview") return route.fulfill({ json: rebalancePreviewFromHoldings() });
+    if (path === "/api/rebalance/preview-jobs/latest") return route.fulfill({ json: null });
+    if (path === "/api/rebalance/preview-jobs" && route.request().method() === "POST") {
+      return route.fulfill({ json: { id: "preview", status: "succeeded", result: rebalancePreviewFromHoldings(), error: null } });
+    }
     if (path === "/api/rebalance/plans" && route.request().method() === "GET") {
       return route.fulfill({ json: { items: rebalancePlan ? [rebalancePlan] : [] } });
     }

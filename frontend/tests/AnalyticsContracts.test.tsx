@@ -51,6 +51,7 @@ it.each([
     handlers: [http.get("/api/analytics/portfolio", () => HttpResponse.json(portfolioFixture))],
   });
   await screen.findByRole("heading", { name: heading });
+  if (_name === "dashboard") await screen.findByText(/至少需要两条完整快照/);
   const result = await axe.run(document.body, {
     rules: { "color-contrast": { enabled: false } },
   });

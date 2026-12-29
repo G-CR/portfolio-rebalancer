@@ -49,6 +49,7 @@ const routeNames = [
   "资产配置",
   "持仓与成本",
   "盈亏分析",
+  "收益分析",
   "再平衡",
   "历史快照",
   "数据源",
@@ -56,8 +57,8 @@ const routeNames = [
 
 function renderShell(
   route = "/",
-  marketData: MarketDataCollection = marketDataCollectionFixture,
-  handlers: Parameters<typeof renderWithProviders>[1]["handlers"] = [],
+  marketData: { readonly [K in keyof MarketDataCollection]: Readonly<MarketDataCollection[K]> } = marketDataCollectionFixture,
+  handlers: NonNullable<Parameters<typeof renderWithProviders>[1]>["handlers"] = [],
 ) {
   return renderWithProviders(<AppShell />, {
     route,
@@ -182,7 +183,7 @@ describe("AppShell", () => {
     const latestMarketTime = "2026-07-15T01:30:00Z";
     renderShell("/", {
       ...marketDataCollectionFixture,
-      items: marketDataCollectionFixture.items.map((item, index) => ({
+      items: marketDataCollectionFixture.items.map<MarketDataCollection["items"][number]>((item, index) => ({
         ...item,
         market_time: index === 0 ? "2026-07-10T20:00:00Z" : latestMarketTime,
       })).concat({
@@ -199,7 +200,7 @@ describe("AppShell", () => {
     installMatchMedia(false);
     renderShell("/", {
       ...marketDataCollectionFixture,
-      items: marketDataCollectionFixture.items.map((item, index) => ({
+      items: marketDataCollectionFixture.items.map<MarketDataCollection["items"][number]>((item, index) => ({
         ...item,
         status: index === 0 ? "missing" : "manual",
       })),
@@ -218,8 +219,8 @@ describe("AppShell", () => {
 
   it("shows pending refresh state and prevents duplicate refreshes", async () => {
     installMatchMedia(false);
-    let resolveRefresh: ((response: HttpResponse) => void) | undefined;
-    const refreshResponse = new Promise<HttpResponse>((resolve) => {
+    let resolveRefresh: ((response: Response) => void) | undefined;
+    const refreshResponse = new Promise<Response>((resolve) => {
       resolveRefresh = resolve;
     });
     renderShell("/", marketDataCollectionFixture, [
@@ -273,7 +274,7 @@ describe("AppShell", () => {
     installMatchMedia(false);
     renderShell("/", {
       ...marketDataCollectionFixture,
-      items: marketDataCollectionFixture.items.map((item) => ({ ...item, status: "valid" })),
+      items: marketDataCollectionFixture.items.map<MarketDataCollection["items"][number]>((item) => ({ ...item, status: "valid" })),
     }, [
       http.post("/api/market-data/refresh", () => HttpResponse.json({ detail: "unavailable" }, { status: 503 })),
     ]);
