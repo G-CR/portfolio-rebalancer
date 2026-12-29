@@ -2,6 +2,7 @@ import { screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { renderWithProviders } from "./testProviders";
+import { ContributionTreemap } from "../src/features/performance/ContributionTreemap";
 import { PerformancePage } from "../src/pages/PerformancePage";
 import { shanghaiDate } from "../src/features/snapshots/dateTime";
 
@@ -135,4 +136,22 @@ it("uses complete calendar periods when changing grain rather than relabeling th
   await user.click(screen.getByRole("button",{name:"阶段收益"}));
   expect(screen.getByRole("button",{name:"当日"})).toHaveAttribute("aria-pressed","true");
   expect(await screen.findByRole("button",{name:new RegExp(today+" ")})).toHaveTextContent("−140.20");
+});
+
+
+it("lets users inspect a tiny tile and keeps zero contributions in the expandable list",async()=>{
+  const user=userEvent.setup();
+  renderWithProviders(<ContributionTreemap items={[
+    {holding_id:"big",symbol:"BIG",name:"大标的",pnl:"-990"},
+    {holding_id:"tiny",symbol:"TINY",name:"小标的",pnl:"10"},
+    {holding_id:"zero",symbol:"ZERO",name:"零标的",pnl:"0"},
+  ]}/>);
+  const chart=screen.getByRole("group",{name:"标的收益贡献矩形树图"});
+  expect(within(chart).getAllByRole("button")).toHaveLength(2);
+  const tiny=within(chart).getByRole("button",{name:/TINY.*1\.0%/});
+  await user.click(tiny);
+  expect(screen.getByRole("status")).toHaveTextContent("+10.00 元");
+  expect(screen.getByRole("status")).toHaveTextContent("小标的");
+  await user.click(screen.getByText("查看全部 3 个标的明细"));
+  expect(screen.getByText("零标的（ZERO）")).toBeVisible();
 });

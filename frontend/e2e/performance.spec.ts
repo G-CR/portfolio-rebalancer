@@ -78,3 +78,30 @@ test("mobile year and month tabs cannot display a one-day value as a calendar pe
   await expect(page.getByRole("button",{name:/2026-12 /})).toContainText("−113.39");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
 });
+
+
+test("contribution treemap fills one rectangle with exact amount-weighted areas on mobile and desktop",async({page})=>{
+  await page.clock.install({time:new Date("2026-12-29T07:00:00Z")});
+  await seedPortfolio(page);
+  const contributions=[{holding_id:"a",symbol:"A",name:"多元宽基",pnl:"-50"},{holding_id:"b",symbol:"B",name:"海外宽基",pnl:"35"},{holding_id:"c",symbol:"C",name:"红利指数",pnl:"10"},{holding_id:"d",symbol:"D",name:"小贡献",pnl:"5"},{holding_id:"e",symbol:"E",name:"零贡献",pnl:"0"}];
+  const result={...report,summary:{...summary,pnl:"0",contributions}};
+  await page.route("**/api/performance**",route=>route.fulfill({json:result}));
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/performance");
+  const chart=page.getByRole("group",{name:"标的收益贡献矩形树图"});
+  await expect(chart.getByRole("button")).toHaveCount(4);
+  for(const width of [390,1440]){
+    await page.setViewportSize({width,height:950});
+    await expect.poll(async()=>chart.evaluate(el=>{
+      const box=el.getBoundingClientRect();
+      return Array.from(el.querySelectorAll("button")).map(b=>{const r=b.getBoundingClientRect();return Math.round(100*r.width*r.height/(box.width*box.height));});
+    })).toEqual([50,35,10,5]);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  }
+  await page.setViewportSize({width:390,height:844});
+  await chart.getByRole("button",{name:/小贡献 D .*5\.0%/}).click();
+  const section=page.getByRole("region",{name:"标的收益贡献"});
+  await expect(section.getByRole("status")).toContainText("+5.00 元");
+  await section.getByText("查看全部 5 个标的明细").click();
+  await expect(section.getByText("零贡献（E）")).toBeVisible();
+});

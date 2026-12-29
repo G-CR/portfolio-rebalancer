@@ -5,6 +5,7 @@ import { decimalSign, formatSignedAmount, formatSignedPercent } from "../feature
 import { shanghaiDate } from "../features/snapshots/dateTime";
 import { usePerformance, type Range, type PerformancePeriod } from "../features/performance/api";
 import styles from "./PerformancePage.module.css";
+import { ContributionTreemap } from "../features/performance/ContributionTreemap";
 
 type Preset = "当日"|"本月"|"近三月"|"本年"|"全部"|"自定义";
 type Grain = "日收益"|"月收益"|"年收益"|"阶段收益";
@@ -119,7 +120,6 @@ export function PerformancePage() {
   const currentContribution=!!currentRow&&contribution===currentRow;
   const visibleRows=grain==="日收益" ? rows.filter(row=>row.date_from.startsWith(month)) : rows;
   const maxBar=Math.max(1,...visibleRows.map(r=>Math.abs(Number(metricValue(r,metric)??0))));
-  const maxContribution=Math.max(1,...(contribution?.contributions??[]).map(c=>Math.abs(Number(c.pnl))));
   const canPrev = !range.from || month > range.from.slice(0,7) || preset === "本月" || preset === "自定义";
   const canNext = month < today.slice(0,7);
 
@@ -219,8 +219,7 @@ export function PerformancePage() {
       <div className={styles.contributionHeading}><div><h3>标的收益贡献</h3><p>{currentContribution?"当前持仓":selectedRow?labelFor(selectedRow):"所选区间"} · 人民币收益金额</p></div>
       {selectedRow&&<button type="button" onClick={()=>setSelected(null)}>查看整个区间</button>}</div>
       {contribution?.pnl==null?<p className={styles.state}>{reason(contribution)}，暂无可核验的标的贡献。</p>:
-        <><div className={styles.heatmap}>{contribution.contributions.map(c=><div key={c.holding_id} className={styles.tile+" "+tone(c.pnl)} style={{flexGrow:Math.max(0.15,Math.abs(Number(c.pnl))/maxContribution*3)}}>
-          <span>{c.name || c.symbol}</span><small>{c.symbol}</small><strong>{formatSignedAmount(c.pnl,2)}</strong></div>)}</div><Coverage row={contribution}/></>}
+        <><ContributionTreemap key={periodKey(contribution)} items={contribution.contributions}/><Coverage row={contribution}/></>}
     </section>
     <p className={styles.footnote}>全部收益统一为持仓账面浮盈亏变化。首个记录年度采用零基准，累计与首年一致；此后年度按上年末最近有效快照为基准。今日采用最新持仓估值，历史按实际快照。区间包含起止日，使用开始日前最近有效记录与区间末实际记录相减；缺失日不虚构，下次有效记录标注跨日变化。卖出移除原浮盈亏、成本价更正都会体现在账面变化中，不等于实际赚取的交易利润。收益率为账面变动除以期末持仓参考成本，不做几何链接。现金、逆回购及未记录分红不计入。</p>
   </section>;
