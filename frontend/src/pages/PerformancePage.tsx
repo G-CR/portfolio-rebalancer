@@ -150,7 +150,18 @@ export function PerformancePage() {
     if((new Date(draftTo).getTime()-new Date(draftFrom).getTime())/86400000>=3660) {setError("每次最多查询3660天。");return;}
     setError("");setRange({from:draftFrom,to:draftTo});setMonth(draftTo.slice(0,7));setSelected(null);
   }
-  function chooseGrain(next:Grain) {setGrain(next);setSelected(null);}
+  function chooseGrain(next:Grain) {
+    if(next===grain) return;
+    // Grain tabs select actual calendar periods, not buckets clipped by the
+    // previous range (e.g. calling a single day's movement a yearly return).
+    // Stage return is the sole tab that intentionally keeps an arbitrary range.
+    if(next!=="阶段收益") {
+      const nextPreset:Preset=next==="日收益"?"本月":next==="月收益"?"本年":"全部";
+      setPreset(nextPreset);setRange(getRange(nextPreset,today));
+      setMonth(today.slice(0,7));setError("");
+    }
+    setGrain(next);setSelected(null);
+  }
 
   return <section className={styles.page} aria-labelledby="performance-title">
     <header className={styles.heading}><div><p className={styles.eyebrow}>INVESTED PERFORMANCE</p>

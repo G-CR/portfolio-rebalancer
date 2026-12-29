@@ -100,3 +100,39 @@ it("shows zero cumulative return when the current book P&L is zero",async()=>{
   await waitFor(()=>expect(card).toHaveTextContent("0.00"));
   expect(card).not.toHaveTextContent("+20.00");
 });
+
+it("uses complete calendar periods when changing grain rather than relabeling the selected day", async () => {
+  const user=userEvent.setup();
+  const daily=row(today,today,"-140.20","-0.0014");
+  const monthly=row(month,today,"-113.39","-0.0011");
+  const annual=row(year,today,"-3307.87","-0.033");
+  const queries:string[]=[];
+  renderWithProviders(<PerformancePage/>,{handlers:[http.get("/api/performance",({request})=>{
+    const params=new URL(request.url).searchParams;
+    const from=params.get("from_date");
+    queries.push(from??"all");
+    const summary=from===today?daily:from===month?monthly:annual;
+    return HttpResponse.json({...report,summary,days:[daily],
+      months:[from===today?daily:monthly],years:[from===today?daily:from===month?monthly:annual]});
+  })]});
+  await screen.findByRole("button",{name:/本年收益/});
+  await user.click(screen.getByRole("button",{name:"当日"}));
+  await waitFor(()=>expect(queries).toContain(today));
+  await user.click(screen.getByRole("button",{name:"年收益"}));
+  expect(screen.getByRole("button",{name:"全部"})).toHaveAttribute("aria-pressed","true");
+  const yearCell=await screen.findByRole("button",{name:new RegExp(today.slice(0,4)+"年 ")});
+  expect(yearCell).toHaveTextContent("−3,307.87");
+  await user.click(yearCell);
+  expect(within(screen.getByRole("region",{name:"标的收益贡献"})).getByText("−3,307.87")).toBeInTheDocument();
+  await user.click(screen.getByRole("button",{name:"月收益"}));
+  expect(screen.getByRole("button",{name:"本年"})).toHaveAttribute("aria-pressed","true");
+  const monthCell=await screen.findByRole("button",{name:new RegExp(today.slice(0,7)+" ")});
+  expect(monthCell).toHaveTextContent("−113.39");
+  await user.click(screen.getByRole("button",{name:"日收益"}));
+  expect(screen.getByRole("button",{name:"本月"})).toHaveAttribute("aria-pressed","true");
+  expect(await screen.findByRole("button",{name:new RegExp(today+" ")})).toHaveTextContent("−140");
+  await user.click(screen.getByRole("button",{name:"当日"}));
+  await user.click(screen.getByRole("button",{name:"阶段收益"}));
+  expect(screen.getByRole("button",{name:"当日"})).toHaveAttribute("aria-pressed","true");
+  expect(await screen.findByRole("button",{name:new RegExp(today+" ")})).toHaveTextContent("−140.20");
+});

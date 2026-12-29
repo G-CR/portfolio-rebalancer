@@ -50,3 +50,31 @@ test("performance calendar renders and switches in desktop and mobile with mock 
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
 
 });
+
+test("mobile year and month tabs cannot display a one-day value as a calendar period", async ({page}) => {
+  await page.clock.install({time:new Date("2026-12-29T07:00:00Z")});
+  await page.setViewportSize({width:390,height:844});
+  await seedPortfolio(page);
+  const daily={...rows[28],pnl:"-140.20",return_rate:"-0.0014"};
+  const monthly={...summary,pnl:"-113.39",return_rate:"-0.0011"};
+  const annual={...cumulativeReport,pnl:"-3307.87",return_rate:"-0.033"};
+  await page.route("**/api/performance**",route=>{
+    const from=new URL(route.request().url()).searchParams.get("from_date");
+    const selected=from==="2026-12-29"?daily:from==="2026-12-01"?monthly:annual;
+    return route.fulfill({json:{...report,summary:selected,days:[daily],
+      months:[from==="2026-12-29"?daily:monthly],
+      years:[from==="2026-12-29"?daily:from==="2026-12-01"?monthly:annual]}});
+  });
+  await page.goto("/performance");
+  await page.getByRole("button",{name:"当日",exact:true}).click();
+  await expect(page.getByRole("button",{name:/2026-12-29 /})).toContainText("−140");
+  await page.getByRole("button",{name:"年收益",exact:true}).click();
+  await expect(page.getByRole("button",{name:"全部",exact:true})).toHaveAttribute("aria-pressed","true");
+  await expect(page.getByRole("button",{name:/2026年 /})).toContainText("−3,307.87");
+  await page.getByRole("button",{name:"月收益",exact:true}).click();
+  await expect(page.getByRole("button",{name:"本年",exact:true})).toHaveAttribute("aria-pressed","true");
+  await expect(page.getByRole("button",{name:/2026-12 /})).toContainText("−113.39");
+  await page.getByRole("button",{name:"柱状图",exact:true}).click();
+  await expect(page.getByRole("button",{name:/2026-12 /})).toContainText("−113.39");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+});
