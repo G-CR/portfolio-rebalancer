@@ -34,7 +34,7 @@ export function CostBasisPreview({ preview }: { preview: CostAdjustmentPreview }
     <section className={styles.previewSection} role="region" aria-label="成本预览">
       <div className={styles.sectionHeading}>
         <span className={styles.step}>04</span>
-        <div><h3>成本预览</h3><p>所有财务结果由后端十进制成本引擎计算。</p></div>
+        <div><h3>成本预览</h3></div>
       </div>
       <div className={styles.comparison}>
         <div className={styles.comparisonHeader}>字段</div>

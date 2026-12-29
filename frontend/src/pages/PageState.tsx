@@ -40,7 +40,7 @@ export function PageError({ title, message, retryLabel, onRetry }: ErrorProps) {
     <section className={`${styles.state} ${styles.error}`} role="alert">
       <strong>{title}</strong>
       <p>{message}</p>
-      <p>检查本机 API 服务后重试；已输入的数据不会在此页面丢失。</p>
+      <p>检查服务连接后重试。</p>
       <button type="button" onClick={onRetry}>
         <RefreshCw size={16} aria-hidden="true" />
         {retryLabel}

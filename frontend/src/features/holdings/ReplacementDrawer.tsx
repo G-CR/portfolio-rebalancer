@@ -151,7 +151,7 @@ export function ReplacementDrawer({ holding, assetClassName, open, onClose, onRe
 
         <section className={styles.drawerSection} aria-labelledby="replacement-target-title">
           <div className={styles.sectionHeading}>
-            <div><h3 id="replacement-target-title">新标的信息</h3><p>记录替换后的代码、名称和起始成本状态。</p></div>
+            <div><h3 id="replacement-target-title">新标的信息</h3></div>
           </div>
           <div className={styles.fieldGrid}>
             <FormField label="目标代码" required error={fieldErrors.symbol}><input value={symbol} onChange={(event) => setSymbol(event.target.value)} autoCapitalize="characters" /></FormField>
@@ -198,7 +198,7 @@ export function ReplacementDrawer({ holding, assetClassName, open, onClose, onRe
           ) : null}
         </section>
 
-        <FormField label="替换备注" hint="可选，记录这次标的迁移的原因。"><textarea value={note} onChange={(event) => setNote(event.target.value)} /></FormField>
+        <FormField label="替换备注"><textarea value={note} onChange={(event) => setNote(event.target.value)} /></FormField>
       </form>
     </WorkDrawer>
   );

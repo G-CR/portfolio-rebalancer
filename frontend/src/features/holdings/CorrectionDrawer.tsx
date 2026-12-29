@@ -1,3 +1,4 @@
+import { InlineExplanation } from "../../components/InlineExplanation/InlineExplanation";
 import { Check } from "lucide-react";
 import { useMemo, useState } from "react";
 
@@ -49,11 +50,12 @@ export function CorrectionDrawer({ holding, open, onClose, onUpdated }: Props) {
         <div className={styles.identityStrip}><strong>{holding.symbol}</strong><span>{holding.name}</span><span>直接对齐券商或历史凭证</span></div>
         {error ? <div className={styles.alert} role="alert">{error}</div> : null}
         <section className={styles.drawerSection}>
-          <div className={styles.sectionHeading}><span className={styles.step}>01</span><div><h3>修正后成本状态</h3><p>纯成本价更正不产生资金流水，也不影响历史收益；只有改变份额时，对应阶段才需要核对实际成交。更正不改写既有历史。</p></div></div>
+          <div className={styles.sectionHeading}><span className={styles.step}>01</span><div><h3>修正后成本状态</h3><p>更正影响当前账面盈亏，不改写历史快照。</p></div></div>
           <div className={styles.fieldGrid}>
             <FormField label="修正后份额" required><input type="text" inputMode="decimal" value={quantity} onChange={(event) => setQuantity(event.target.value)} /></FormField>
             <FormField label="修正后成本价" required><input type="text" inputMode="decimal" value={averagePrice} onChange={(event) => setAveragePrice(event.target.value)} /></FormField>
           </div>
+          <InlineExplanation label="成本更正说明"><p>纯成本价更正不产生资金流水；改变份额时需核对实际成交。更正产生的账面变化计入对应阶段，不改写既有历史。</p></InlineExplanation>
           <FormField label="修正原因" required><textarea value={note} onChange={(event) => { setNote(event.target.value); }} /></FormField>
         </section>
         {auto.pending ? <p role="status">正在计算调整结果…</p> : null}

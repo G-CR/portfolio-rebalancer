@@ -1,3 +1,4 @@
+import { InlineExplanation } from "../../components/InlineExplanation/InlineExplanation";
 import { Check, RefreshCw, RotateCcw } from "lucide-react";
 import { useState } from "react";
 
@@ -89,7 +90,7 @@ export function AdjustmentHistoryDrawer({ holding, open, onClose, onUpdated }: P
     <>
       <WorkDrawer open={open} title={`${holding.symbol} 调整历史`} onClose={onClose}>
         <div className={styles.drawerContent}>
-          <div className={styles.historyIntro}><strong>只追加，不删除</strong><p>每次恢复都会创建新的人工修正记录，历史时间线保持完整。</p></div>
+          <InlineExplanation label="调整历史说明"><p>每次恢复都会创建新的人工修正记录，原历史保留。</p></InlineExplanation>
           {history.isPending ? <p className={styles.muted}>正在载入调整历史...</p> : null}
           {history.isError ? <div className={styles.alert} role="alert">调整历史载入失败。</div> : null}
           {history.data?.items.length === 0 ? <p className={styles.emptyState}>暂无成本调整记录。</p> : null}
@@ -115,7 +116,7 @@ export function AdjustmentHistoryDrawer({ holding, open, onClose, onUpdated }: P
         footer={<div className={styles.drawerFooter}><button className={styles.secondaryButton} type="button" onClick={() => setSelected(null)}>取消</button><button className={styles.primaryButton} type="button" disabled={!restorePreview.data || !previewIdentityMatches(restorePreview.data) || confirm.isPending} onClick={() => void confirmRestore()}><Check size={16} aria-hidden="true" />确认恢复为新修正</button></div>}
       >
         <div className={styles.drawerContent}>
-          <div className={styles.historyIntro}><strong>新增修正记录</strong><p>将新增一条人工修正记录，原历史不会删除。</p></div>
+          <div className={styles.historyIntro}>恢复会新增修正记录，保留原历史。</div>
           {error ? <div className={styles.alert} role="alert">{error}</div> : null}
           <FormField label="恢复备注"><textarea value={note} onChange={(event) => setNote(event.target.value)} /></FormField>
           {selected && error ? (

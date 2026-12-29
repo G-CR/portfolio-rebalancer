@@ -42,7 +42,7 @@ it("retries an actionable holdings load error", async () => {
 
   const alert = await screen.findByRole("alert");
   expect(alert).toHaveTextContent("Database unavailable.");
-  expect(alert).toHaveTextContent("检查本机 API 服务后重试");
+  expect(alert).toHaveTextContent("检查服务连接后重试");
   await user.click(screen.getByRole("button", { name: "重试载入持仓" }));
   expect(await screen.findByText("SPY")).toBeInTheDocument();
 });

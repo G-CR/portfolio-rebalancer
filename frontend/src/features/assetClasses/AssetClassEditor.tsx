@@ -89,7 +89,7 @@ export function AssetClassEditor({ initialItems, onSave, saving = false, holding
         <div>
           <p className={styles.eyebrow}>ACTIVE STRATEGY</p>
           <h2 id="asset-editor-title">资产配置</h2>
-          <p>目标比例按启用类别合计，保存时必须精确等于 100%。</p>
+          <p>启用类别目标比例合计须为 100%。</p>
         </div>
         <span className={styles.count}>{activeCount} 个启用 · {items.length} 个配置</span>
       </header>

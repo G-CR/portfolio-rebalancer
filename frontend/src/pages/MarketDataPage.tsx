@@ -1,3 +1,4 @@
+import { InlineExplanation } from "../components/InlineExplanation/InlineExplanation";
 import { RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -34,7 +35,7 @@ export function MarketDataPage() {
   return (
     <section className={styles.page} aria-label="数据源设置">
       <header className={styles.pageHeader}>
-        <div><p>MARKET DATA CONTROL</p><h1>行情与汇率状态</h1><span>有效值按手动覆盖、最近有效自动值和过期回退的顺序确定。</span></div>
+        <div><p>MARKET DATA CONTROL</p><h1>行情与汇率状态</h1><InlineExplanation label="行情取值规则"><p>有效值按手动覆盖、最近有效自动值和过期回退的顺序确定。</p></InlineExplanation></div>
         <button type="button" className={styles.primary} disabled={refresh.isPending} onClick={() => void refresh.mutateAsync()}><RefreshCw size={16} aria-hidden="true" />{refresh.isPending ? "正在刷新" : "刷新全部数据"}</button>
       </header>
       <section className={styles.statusSection} aria-labelledby="market-status-title">

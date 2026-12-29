@@ -143,3 +143,25 @@ test("unified analysis keeps holdings and the calendar available under one navig
   await expect(page.getByRole("link",{name:"盈亏分析"})).toHaveCount(0);
   await page.screenshot({path:testInfo.outputPath("unified-holdings-desktop.png"),fullPage:true,animations:"disabled"});
 });
+
+test("calculation details stay collapsed until requested on mobile and preserve the data warnings", async ({page}) => {
+  await page.clock.install({time:new Date("2026-12-29T07:00:00Z")});
+  await page.setViewportSize({width:390,height:844});
+  await seedPortfolio(page);
+  await page.route("**/api/performance**", route=>route.fulfill({json:report}));
+  await page.goto("/performance");
+  const help=page.locator("details").filter({has:page.locator("summary", {hasText:"按持仓账面盈亏计算"})});
+  const text=help.getByText("不等于实际赚取的交易利润", {exact:false});
+  await expect(help.locator("summary")).toBeVisible();
+  await expect(text).toBeHidden();
+  await expect(page.getByRole("button",{name:/2026-12-05 .*缺/})).toBeVisible();
+  await help.locator("summary").click();
+  await expect(text).toBeVisible();
+  await expect(help).toHaveAttribute("open","");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  await help.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await expect(text).toBeHidden();
+  await page.getByRole("button",{name:"持仓盈亏",exact:true}).click();
+  await expect(help.locator("summary")).toBeVisible();
+});

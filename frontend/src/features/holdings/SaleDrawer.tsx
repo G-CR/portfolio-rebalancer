@@ -56,7 +56,7 @@ export function SaleDrawer({ holding, open, onClose, onUpdated }: Props) {
         <div className={styles.identityStrip}><strong>{holding.symbol}</strong><span>{holding.name}</span><span>当前份额 {holding.quantity}</span></div>
         {error ? <div className={styles.alert} role="alert">{error}</div> : null}
         <section className={styles.drawerSection}>
-          <div className={styles.sectionHeading}><span className={styles.step}>01</span><div><h3>卖出份额</h3><p>记录扣除手续费后的实收金额，用于阶段收益；剩余持仓平均成本价可按券商填写。</p></div></div>
+          <div className={styles.sectionHeading}><span className={styles.step}>01</span><div><h3>卖出份额</h3><p>实际到账金额须扣除手续费。</p></div></div>
           <FormField label="卖出份额" required><input type="text" inputMode="decimal" value={quantity} onChange={(event) => setQuantity(event.target.value)} /></FormField>
           <div className={styles.fieldGrid}>
             <FormField label="成交日期" required><input type="date" max={shanghaiDate()} value={tradeDate} onChange={event => setTradeDate(event.target.value)} /></FormField>

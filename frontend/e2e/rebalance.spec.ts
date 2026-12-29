@@ -44,3 +44,20 @@ test("CSI reserved funds remain separate from new contributions", async ({ page 
   await expect(page.getByRole("row", { name: "510300 预留" })).toContainText("8,000.00");
   await expect(page.getByText("本次无需下单")).toBeVisible();
 });
+
+test("optional rules are collapsed without hiding the trading constraints", async ({page}) => {
+  await seedPortfolio(page);
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/rebalance");
+  const help=page.locator("details").filter({has:page.locator("summary",{hasText:"最低净投入说明"})});
+  const text=help.getByText(/每次测算沿用此下限/);
+  await expect(help.locator("summary")).toBeVisible();
+  await expect(text).toBeHidden();
+  await expect(page.getByText("仅供规划，不连接券商、不自动下单。")).toBeVisible();
+  await help.locator("summary").click();
+  await expect(text).toBeVisible();
+  await expect(page.getByRole("textbox",{name:"每月最低净投入"})).toBeVisible();
+  await help.locator("summary").click();
+  await expect(text).toBeHidden();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+});

@@ -77,7 +77,7 @@ export function SnapshotsPage() {
   return (
     <section className={styles.page} aria-labelledby="snapshots-title">
       <header className={styles.header}>
-        <div><p>HISTORY LEDGER</p><h2 id="snapshots-title">历史快照</h2><span>复核日终、手动与再平衡时点的核心池状态</span></div>
+        <div><p>HISTORY LEDGER</p><h2 id="snapshots-title">历史快照</h2></div>
         <button className={styles.primaryButton} type="button" onClick={() => setManualOpen(true)}><Camera size={16} aria-hidden="true" />记录当前时点</button>
       </header>
       <BackupRestorePanel />
@@ -95,7 +95,7 @@ export function SnapshotsPage() {
         <div className={styles.filterGroup}><label htmlFor="snapshot-asset-class">资产类别</label><select id="snapshot-asset-class" value={assetClass} onChange={(event) => setAssetClass(event.target.value)}><option value="">全部类别</option>{assetClasses.data?.filter((item) => item.is_active).map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}</select></div>
       </div>
       <div className={styles.metrics} role="group" aria-label="主要分析口径">{metrics.map((item) => <button key={item.id} type="button" aria-pressed={metric === item.id} onClick={() => setMetric(item.id)}>{item.label}</button>)}</div>
-      {snapshots.data.items.length === 0 ? <section className={styles.empty}><strong>还没有历史快照</strong><p>完成一次有效数据刷新，或记录当前时点后，这里会出现可复核的时点记录。</p></section> : <><SnapshotChart assetClass={assetClass} items={snapshots.data.items} metric={metric} /><SnapshotTable items={snapshots.data.items} page={tablePage} pageSize={EVENT_PAGE_SIZE} onPageChange={setTablePage} onSelect={setSelectedId} /></>}
+      {snapshots.data.items.length === 0 ? <section className={styles.empty}><strong>还没有历史快照</strong><p>刷新有效数据或记录当前时点后，即可查看快照。</p></section> : <><SnapshotChart assetClass={assetClass} items={snapshots.data.items} metric={metric} /><SnapshotTable items={snapshots.data.items} page={tablePage} pageSize={EVENT_PAGE_SIZE} onPageChange={setTablePage} onSelect={setSelectedId} /></>}
       </>}
 
       <WorkDrawer open={Boolean(selectedId)} title="快照详情" onClose={() => setSelectedId(null)}>

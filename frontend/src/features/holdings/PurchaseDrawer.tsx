@@ -1,3 +1,4 @@
+import { InlineExplanation } from "../../components/InlineExplanation/InlineExplanation";
 import { Check } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
@@ -136,7 +137,7 @@ export function PurchaseDrawer({ holding, open, onClose, onUpdated }: Props) {
         {success ? <div className={styles.success} role="status">{holding.symbol} 持仓已更新</div> : null}
 
         <section className={styles.drawerSection}>
-          <div className={styles.sectionHeading}><span className={styles.step}>01</span><div><h3>本次成交</h3><p>输入券商确认的成交数据。</p></div></div>
+          <div className={styles.sectionHeading}><span className={styles.step}>01</span><div><h3>本次成交</h3></div></div>
           <div className={styles.fieldGrid}>
             <FormField label="新增份额" required><input type="text" inputMode="decimal" value={quantity} onChange={(event) => setQuantity(event.target.value)} /></FormField>
             <FormField label="成交日期" required><input type="date" max={today()} value={tradeDate} onChange={(event) => setTradeDate(event.target.value)} /></FormField>
@@ -144,11 +145,11 @@ export function PurchaseDrawer({ holding, open, onClose, onUpdated }: Props) {
             <FormField label="实际成交总额（不含费用）" suffix={holding.trade_currency}><input type="text" inputMode="decimal" value={actualTradeAmount} onChange={event => setActualTradeAmount(event.target.value)} /></FormField>
             <FormField label="券商最新平均成本价" required suffix={holding.trade_currency}><input type="text" inputMode="decimal" value={brokerCost} onChange={(event) => setBrokerCost(event.target.value)} /></FormField>
           </div>
-          <p className={styles.muted}>填写券商显示的成交后平均成本价，未填不可确认；若成交均价有舍入，可填写不含手续费的实际成交总额，否则按份额×成交价核算。</p>
+          <InlineExplanation label="成交与成本填报说明"><p>填写券商显示的成交后平均成本价，未填不可确认；若成交均价有舍入，可填写不含手续费的实际成交总额，否则按份额×成交价核算。</p></InlineExplanation>
         </section>
 
         <section className={styles.drawerSection}>
-          <div className={styles.sectionHeading}><span className={styles.step}>02</span><div><h3>交易费用</h3><p>选择按规则预估或录入券商实际费用；跨币种费用按当前汇率自动折算。</p></div></div>
+          <div className={styles.sectionHeading}><span className={styles.step}>02</span><div><h3>交易费用</h3><InlineExplanation label="跨币种费用说明"><p>跨币种费用按当前汇率自动折算。</p></InlineExplanation></div></div>
           <div className={styles.tabs} role="tablist" aria-label="费用模式">
             <button type="button" role="tab" aria-selected={feeMode === "estimated"} onClick={() => setFeeMode("estimated")}>按规则预估</button>
             <button type="button" role="tab" aria-selected={feeMode === "actual"} onClick={() => setFeeMode("actual")}>录入实际费用</button>
@@ -162,7 +163,7 @@ export function PurchaseDrawer({ holding, open, onClose, onUpdated }: Props) {
         </section>
 
         <section className={styles.drawerSection}>
-          <div className={styles.sectionHeading}><span className={styles.step}>03</span><div><h3>当前标的默认值</h3><p>预估费用使用这些规则，实际费用不会覆盖规则。</p></div></div>
+          <div className={styles.sectionHeading}><span className={styles.step}>03</span><div><h3>当前标的默认值</h3><p>仅用于预估费用。</p></div></div>
           {context.isPending ? <p className={styles.muted}>正在载入费用默认值...</p> : null}
           {context.isError ? <p className={styles.inlineError}>费用默认值载入失败，当前使用零费用规则。</p> : null}
           <div className={styles.fieldGrid}>

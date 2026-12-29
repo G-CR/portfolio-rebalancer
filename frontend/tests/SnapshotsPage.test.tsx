@@ -214,7 +214,7 @@ describe("SnapshotsPage", () => {
       http.get("/api/asset-classes", () => HttpResponse.json(assetClassFixtures)),
     ] });
     expect(await screen.findByText("还没有历史快照")).toBeInTheDocument();
-    expect(screen.getByText("完成一次有效数据刷新，或记录当前时点后，这里会出现可复核的时点记录。")).toBeInTheDocument();
+    expect(screen.getByText("刷新有效数据或记录当前时点后，即可查看快照。")).toBeInTheDocument();
     empty.unmount();
 
     renderWithProviders(<SnapshotsPage />, { handlers: [

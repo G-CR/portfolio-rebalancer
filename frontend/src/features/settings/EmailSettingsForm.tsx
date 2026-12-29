@@ -96,7 +96,7 @@ export function EmailSettingsForm() {
       {digest.data ? <small className={styles.validationGood}>{DIGEST_RESULT_LABELS[digest.data.status]}</small> : null}
       {digest.isError ? <small className={styles.validationBad}>{digest.error instanceof Error ? digest.error.message : "日报发送失败。"}</small> : null}
       {save.isError ? <small className={styles.validationBad}>{save.error instanceof Error ? save.error.message : "邮件设置保存失败。"}</small> : null}
-      <small className={styles.muted}><Mail size={12} aria-hidden="true" /> 每日刷新完成后，在工作日自动发送盈亏分析与再平衡建议邮件。</small>
+      <small className={styles.muted}><Mail size={12} aria-hidden="true" /> 工作日刷新后自动发送日报。</small>
     </section>
   );
 }

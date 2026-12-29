@@ -1,3 +1,4 @@
+import { InlineExplanation } from "../components/InlineExplanation/InlineExplanation";
 import { Filter, Plus, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -94,7 +95,7 @@ export function HoldingsPage() {
   return (
     <section className={styles.page} aria-labelledby="holdings-title">
       <header className={styles.header}>
-        <div><p>HOLDINGS LEDGER</p><h2 id="holdings-title">持仓与成本维护</h2><span>当前价、汇率、市值与浮动盈亏按最近有效数据展示。</span></div>
+        <div><p>HOLDINGS LEDGER</p><h2 id="holdings-title">持仓与成本维护</h2><InlineExplanation label="估值口径"><p>当前价、汇率、市值与浮动盈亏按最近有效数据展示。</p></InlineExplanation></div>
         <div className={styles.headerActions}>
           <button className={styles.addButton} type="button" onClick={() => { setNotice(null); setAddOpen(true); }}>
             <Plus size={16} aria-hidden="true" />添加持仓
@@ -123,7 +124,7 @@ export function HoldingsPage() {
         </div>
       ) : null}
       {showArchived && !filterLoading && archivedCount === 0 ? (
-        <div className={styles.emptyState}><strong>没有已归档持仓</strong><p>当前所有持仓都处于启用状态。</p></div>
+        <div className={styles.emptyState}><strong>没有已归档持仓</strong></div>
       ) : null}
       {((!showArchived && activeCount > 0) || (showArchived && archivedCount > 0)) ? (
         matches.length === 0 ? <div className={styles.filterStatus}>没有匹配的持仓，请更换关键词。</div> :

@@ -117,7 +117,7 @@ export function AddHoldingDrawer({ assetClasses, open, onClose, onCreated }: Pro
         {invalidLotSize ? <div className={styles.alert} role="alert">最小交易单位必须是大于 0 的十进制数。</div> : null}
         {invalidPrecision ? <div className={styles.alert} role="alert">份额小数位必须是 0 到 12 的整数。</div> : null}
         <section className={styles.drawerSection}>
-          <div className={styles.sectionHeading}><span className={styles.step}>01</span><div><h3>标的身份</h3><p>选择资产类别并记录券商账户中的标的信息。</p></div></div>
+          <div className={styles.sectionHeading}><span className={styles.step}>01</span><div><h3>标的身份</h3></div></div>
           <FormField label="所属资产类别" required><select value={assetClassId} onChange={(event) => setAssetClassId(event.target.value)}>{activeClasses.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></FormField>
           <div className={styles.fieldGrid}>
             <FormField label="标的代码" required><input type="text" value={symbol} onChange={(event) => setSymbol(event.target.value)} /></FormField>
@@ -128,7 +128,7 @@ export function AddHoldingDrawer({ assetClasses, open, onClose, onCreated }: Pro
           </div>
         </section>
         <section className={styles.drawerSection}>
-          <div className={styles.sectionHeading}><span className={styles.step}>02</span><div><h3>初始成本状态</h3><p>可直接填写已有持仓的份额和平均成本；尚未持有时可保持为零。</p></div></div>
+          <div className={styles.sectionHeading}><span className={styles.step}>02</span><div><h3>初始成本状态</h3><p>尚未持有可填 0。</p></div></div>
           <div className={styles.fieldGrid}>
             <FormField label="初始份额" required><input type="text" inputMode="decimal" value={quantity} onChange={(event) => setQuantity(event.target.value)} /></FormField>
             <FormField label="平均成本价" required><input type="text" inputMode="decimal" value={averageCost} onChange={(event) => setAverageCost(event.target.value)} /></FormField>

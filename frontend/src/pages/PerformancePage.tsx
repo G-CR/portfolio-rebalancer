@@ -1,3 +1,4 @@
+import { InlineExplanation } from "../components/InlineExplanation/InlineExplanation";
 import { ChevronLeft, ChevronRight, CalendarDays, BarChart3 } from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -226,7 +227,7 @@ export function PerformancePage() {
               <strong className={tone(value)}>{display(row,metric)}{row.reason&&<small>{reason(row)}</small>}</strong></button>;})}
         </div>}
         <div className={styles.summary}><div><span>{isAll?"累计收益":"所选区间收益"}</span><strong className={tone(metricValue(summaryRow,metric))}>{display(summaryRow,metric)}</strong>{isAll?<small className={styles.coverage}>{currentStatus}</small>:<Coverage row={summaryRow}/>}</div>
-          <small>账面收益率＝区间浮盈亏变化 ÷ 期末持仓参考成本；缺失数据留空。</small></div>
+        </div>
         {report&&!report.first_snapshot_date&&<p className={styles.state}>尚无历史快照，生成至少两条日终快照后可计算收益。</p>}
       </>}
     </section>
@@ -236,7 +237,13 @@ export function PerformancePage() {
       {contribution?.pnl==null?<p className={styles.state}>{reason(contribution)}，暂无可核验的标的贡献。</p>:
         <><ContributionTreemap key={periodKey(contribution)} items={contribution.contributions}/><Coverage row={contribution}/></>}
     </section>
-    <p className={styles.footnote}>全部收益统一为持仓账面浮盈亏变化。首个记录年度采用零基准，累计与首年一致；此后年度按上年末最近有效快照为基准。今日采用最新持仓估值，历史按实际快照。区间包含起止日，使用开始日前最近有效记录与区间末实际记录相减；缺失日不虚构，下次有效记录标注跨日变化。卖出移除原浮盈亏、成本价更正都会体现在账面变化中，不等于实际赚取的交易利润。收益率为账面变动除以期末持仓参考成本，不做几何链接。现金、逆回购及未记录分红不计入。</p>
     </>}
+    <InlineExplanation label="按持仓账面盈亏计算">
+      <p><strong>收益口径：</strong>仅统计持仓账面浮盈亏变化。卖出移除原浮盈亏、成本价更正均反映在账面变化中，不等于实际赚取的交易利润。现金、逆回购及未记录分红不计入。</p>
+      <p><strong>年度基准：</strong>首个记录年度采用零基准，累计与首年一致；之后采用上年末最近有效快照。</p>
+      <p><strong>区间计算：</strong>区间包含起止日，以区间末实际记录减去开始日前最近有效记录。今日采用最新持仓估值，历史使用实际快照。</p>
+      <p><strong>数据缺失：</strong>缺失日留空，下次有效记录标注跨日变化。</p>
+      <p><strong>收益率：</strong>账面盈亏变化 ÷ 期末持仓参考成本，不做几何链接。</p>
+    </InlineExplanation>
   </section>;
 }

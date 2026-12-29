@@ -128,7 +128,7 @@ it("loads persisted defaults without starting a preview", async () => {
   expect(screen.queryByLabelText("最小交易金额")).not.toBeInTheDocument();
   expect(screen.getByRole("checkbox", { name: /允许卖出/ })).not.toBeChecked();
   expect(screen.getByRole("checkbox", { name: /允许换汇/ })).not.toBeChecked();
-  expect(screen.getByText("人民币与美元可按需要双向净换汇")).toBeInTheDocument();
+  expect(screen.getByText("人民币与美元双向换汇")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "保存方案" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "开始本次再平衡" })).not.toBeInTheDocument();
   expect(previewRequests).toBe(0);

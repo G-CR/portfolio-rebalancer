@@ -50,7 +50,7 @@ export function OverrideDrawer({ marketKey, symbol, open, onClose }: Props) {
     >
       <div className={styles.drawerContent}>
         {error ? <p className={styles.error} role="alert">{error}</p> : null}
-        <p className={styles.overrideIntro}>手动值优先于自动行情，直到取消或到达失效时间。备注用于之后核对来源。</p>
+        <p className={styles.overrideIntro}>手动值优先，直到取消或到期。</p>
         <FormField label="手动值" required><input aria-label="手动值" inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} /></FormField>
         <FormField label="备注" required hint="例如：券商结算汇率、基金公司收盘净值"><textarea value={note} onChange={(event) => setNote(event.target.value)} /></FormField>
         <FormField label="失效时间" hint="留空表示持续有效"><input type="datetime-local" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} /></FormField>

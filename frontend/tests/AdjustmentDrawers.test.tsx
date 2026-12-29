@@ -162,7 +162,7 @@ describe("sale, correction, and history drawers", () => {
     await user.click(within(item).getByRole("button", { name: "恢复到此状态" }));
 
     const restoreDialog = await screen.findByRole("dialog", { name: "恢复 SPY 成本状态" });
-    expect(within(restoreDialog).getByText("将新增一条人工修正记录，原历史不会删除。"))
+    expect(within(restoreDialog).getByText("恢复会新增修正记录，保留原历史。"))
       .toBeInTheDocument();
     expect(within(restoreDialog).getByRole("button", { name: "确认恢复为新修正" })).toBeEnabled();
   });

@@ -237,7 +237,7 @@ export function RebalancePage() {
   return (
     <section className={styles.page} aria-label="再平衡工作台">
       <header className={styles.pageHeader}>
-        <div><p>REBALANCE WORKBENCH</p><h1>再平衡校准</h1><span>建议只用于规划，不会连接券商或自动提交订单。</span></div>
+        <div><p>REBALANCE WORKBENCH</p><h1>再平衡校准</h1><span>仅供规划，不连接券商、不自动下单。</span></div>
       </header>
       <div className={styles.workspace}>
         {!defaultsReady ? <div className={styles.defaultsLoading} role="status"><RefreshCw size={18} aria-hidden="true" />正在载入上次使用的资金与约束</div> : <>

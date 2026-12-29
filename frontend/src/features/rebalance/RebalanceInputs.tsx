@@ -1,3 +1,4 @@
+import { InlineExplanation } from "../../components/InlineExplanation/InlineExplanation";
 import { Calculator } from "lucide-react";
 
 import { FormField } from "../../components/FormField/FormField";
@@ -41,8 +42,10 @@ export function RebalanceInputs({ value, showReserve, pending, disabled, hasPrev
         <FormField label="允许偏离" suffix="%"><input inputMode="decimal" value={value.tolerance} disabled={disabled} onChange={(event) => set("tolerance", event.target.value)} /></FormField>
       </div>
 
-      {value.reserveEnabled ? <p>最低分配金额包含本次买入和新增预留。已留现金只计入沪深 300 的配置。</p>
-        : <p>每次测算沿用此下限，按买入减卖出折算，不计换汇和费用。设为 0 时，由配置偏离决定实际投入。</p>}
+      <InlineExplanation label={value.reserveEnabled ? "最低分配金额说明" : "最低净投入说明"}>
+        {value.reserveEnabled ? <p>最低分配金额包含本次买入和新增预留。已留现金只计入沪深 300 的配置。</p>
+          : <p>每次测算沿用此下限，按买入减卖出折算，不计换汇和费用。设为 0 时，由配置偏离决定实际投入。</p>}
+      </InlineExplanation>
       {showReserve && <div className={styles.reserveInputs}>
         <label>
           <input type="checkbox" checked={value.reserveEnabled} disabled={disabled} onChange={(event) => set("reserveEnabled", event.target.checked)} />
@@ -53,8 +56,8 @@ export function RebalanceInputs({ value, showReserve, pending, disabled, hasPrev
         </FormField>}
       </div>}
       <div className={styles.switches}>
-        {!value.reserveEnabled && <label><input type="checkbox" checked={value.allowSell} disabled={disabled} onChange={(event) => set("allowSell", event.target.checked)} /><span><b>允许卖出</b><small>新增资金不足时可减少高配资产</small></span></label>}
-        <label><input type="checkbox" checked={value.allowFx} disabled={disabled} onChange={(event) => set("allowFx", event.target.checked)} /><span><b>允许换汇</b><small>人民币与美元可按需要双向净换汇</small></span></label>
+        {!value.reserveEnabled && <label><input type="checkbox" checked={value.allowSell} disabled={disabled} onChange={(event) => set("allowSell", event.target.checked)} /><span><b>允许卖出</b><small>必要时卖出高配资产</small></span></label>}
+        <label><input type="checkbox" checked={value.allowFx} disabled={disabled} onChange={(event) => set("allowFx", event.target.checked)} /><span><b>允许换汇</b><small>人民币与美元双向换汇</small></span></label>
       </div>
 
       {value.acknowledgeStaleData ? <p className={styles.acknowledged}>已确认使用过期行情进行本次测算。</p> : null}
