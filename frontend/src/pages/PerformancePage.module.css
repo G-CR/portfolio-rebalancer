@@ -11,3 +11,7 @@
 .state,.footnote{color:#6e6e73;line-height:1.65;font-size:12px;margin:0;padding:8px 0}.footnote{padding:0 5px}
 .page button:focus-visible,.page input:focus-visible{outline:2px solid #007aff;outline-offset:2px}
 @media(max-width:760px){.page{gap:12px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.metricCard{padding:11px}.panel{padding:12px;border-radius:14px;gap:12px}.calendar{gap:3px}.day,.inactiveCell{min-height:55px;padding:5px 3px;border-radius:6px}.day strong{font-size:10px}.day span,.inactiveCell span{font-size:10px}.segmented button,.grains button{padding:6px 8px;font-size:11px}.month{font-size:12px}.summary strong{font-size:22px}.heading{align-items:flex-start}.asof{font-size:10px}.heading p{font-size:11px}}
+
+.analysisTabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#f0f1f3;border:1px solid var(--line);border-radius:12px;padding:4px;width:min(420px,100%);box-sizing:border-box}
+.analysisTabs button{display:flex;justify-content:center;align-items:center;gap:7px;min-height:40px;border:0;border-radius:8px;background:transparent;color:#5c6068;font:inherit;font-size:13px;cursor:pointer}
+.analysisTabs button[aria-pressed=true]{background:#fff;color:#1d1d1f;box-shadow:0 1px 4px #00000012;font-weight:650}

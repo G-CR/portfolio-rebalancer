@@ -48,7 +48,6 @@ const routeNames = [
   "总览",
   "资产配置",
   "持仓与成本",
-  "盈亏分析",
   "收益分析",
   "再平衡",
   "历史快照",
@@ -83,6 +82,7 @@ describe("AppShell", () => {
     for (const name of routeNames) {
       expect(screen.getByRole("link", { name })).toBeInTheDocument();
     }
+    expect(screen.queryByRole("link", { name: "盈亏分析" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "总览" })).toBeInTheDocument();
   });
 

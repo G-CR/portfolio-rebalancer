@@ -45,7 +45,7 @@ it("shows facts and its action for a contribute decision", async () => {
 
 it.each([
   ["dashboard", <DashboardPage />, "配置在目标区间内"],
-  ["P&L", <PnlPage />, "盈亏分析"],
+  ["P&L", <PnlPage />, "持仓盈亏"],
 ])("has no serious axe violations in the %s page", async (_name, page, heading) => {
   renderWithProviders(page, {
     handlers: [http.get("/api/analytics/portfolio", () => HttpResponse.json(portfolioFixture))],

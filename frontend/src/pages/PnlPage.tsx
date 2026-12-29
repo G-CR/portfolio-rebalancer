@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { ApiError } from "../api/client";
 import type { PortfolioIncompleteItem } from "../api/types";
-import { decimalSign, formatAmount, formatPercent, formatSignedAmount } from "../features/analytics/format";
+import { decimalSign, formatAmount, formatDecimal, formatPercent, formatSignedAmount } from "../features/analytics/format";
 import { usePortfolioAnalytics } from "../features/analytics/api";
 import styles from "./PnlPage.module.css";
 import { PageError } from "./PageState";
@@ -37,16 +37,14 @@ export function PnlPage() {
   const data = portfolio.data;
   if (data.decision.status === "setup") return <section className={styles.empty}><strong>尚无持仓盈亏</strong><p>添加持仓与有效市场数据后，这里将显示当前浮动盈亏。</p></section>;
 
-  const totalPnlState = pnlState(data.unrealized_pnl);
   return (
     <section className={styles.page} aria-labelledby="pnl-title">
       <header className={styles.header}>
-        <div><p>P&amp;L ANALYSIS</p><h2 id="pnl-title">盈亏分析</h2><span>当前持仓，不含已实现盈亏；人民币金额按当前汇率折算，仅供参考。</span></div>
+        <div><h3 id="pnl-title">持仓盈亏</h3><span>当前持仓，不含已实现盈亏；人民币金额按当前汇率折算，仅供参考。</span></div>
       </header>
       <dl className={styles.metrics}>
         <div><dt>参考成本</dt><dd>{formatAmount(data.cost_cny, 2)}<small>CNY</small></dd></div>
         <div><dt>当前市值</dt><dd>{formatAmount(data.market_value_cny, 2)}<small>CNY</small></dd></div>
-        <div><dt>浮动盈亏</dt><dd className={totalPnlState.className}><em>{totalPnlState.label}</em>{formatSignedAmount(data.unrealized_pnl)}<small>{formatPercent(data.unrealized_return, 2)}</small></dd></div>
       </dl>
       <div className={styles.detailsHeading}>
         <h3 id="pnl-details-title">持仓明细</h3>
@@ -58,9 +56,10 @@ export function PnlPage() {
           </div>
         </div>
       </div>
+      <p className={styles.scrollHint}>横向滑动查看现价、成本与市值</p>
       <div className={styles.tableWrap}>
         <table className={styles.table} aria-labelledby="pnl-details-title">
-          <thead><tr><th scope="col">标的 / 类别</th><th scope="col">成本</th><th scope="col">{view === "cny" ? "人民币市值" : "交易币种市值"}</th><th scope="col">浮动盈亏</th><th scope="col">收益率</th></tr></thead>
+          <thead><tr><th scope="col">标的 / 类别</th><th scope="col">浮动盈亏</th><th scope="col">收益率</th><th scope="col">当前价（原币）</th><th scope="col">成本</th><th scope="col">{view === "cny" ? "人民币市值" : "交易币种市值"}</th></tr></thead>
           <tbody>{data.holdings.map((item) => {
             const assetClass = data.asset_classes.find((candidate) => candidate.id === item.asset_class_id);
             const prefix = view === "trade" ? `${item.trade_currency} ` : "";
@@ -69,7 +68,7 @@ export function PnlPage() {
             const pnl = view === "trade" ? item.unrealized_pnl_trade_currency : item.unrealized_pnl;
             const state = pnlState(pnl);
             const amount = view === "trade" ? formatSignedCurrency(pnl, item.trade_currency) : formatSignedAmount(pnl);
-            return <tr key={item.holding_id}><td><strong>{item.symbol}</strong><span>{assetClass && <i className="asset-dot" style={{ background: assetColor(assetClass.name) }} />}{assetClass?.name}</span></td><td>{prefix}{formatAmount(cost, 2)}</td><td>{prefix}{formatAmount(market, 2)}</td><td><span className={`${styles.pnlValue} ${state.className}`}><small>{state.label}</small><span>{amount}</span></span></td><td>{formatPercent(item.unrealized_return, 2)}</td></tr>;
+            return <tr key={item.holding_id}><td><strong>{item.symbol}</strong><span>{assetClass && <i className="asset-dot" style={{ background: assetColor(assetClass.name) }} />}{assetClass?.name}</span></td><td><span className={`${styles.pnlValue} ${state.className}`}><small>{state.label}</small><span>{amount}</span></span></td><td>{formatPercent(item.unrealized_return, 2)}</td><td>{item.trade_currency} {formatDecimal(item.current_price,6)}</td><td>{prefix}{formatAmount(cost, 2)}</td><td>{prefix}{formatAmount(market, 2)}</td></tr>;
           })}</tbody>
         </table>
       </div>

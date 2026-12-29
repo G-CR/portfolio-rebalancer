@@ -1,12 +1,11 @@
 import React from "react";
-import { createBrowserRouter, RouterProvider } from "react-router-dom";
+import { createBrowserRouter, Navigate, RouterProvider } from "react-router-dom";
 
 import { AppShell } from "../components/AppShell/AppShell";
 import { AssetClassesPage } from "../pages/AssetClassesPage";
 import { DashboardPage } from "../pages/DashboardPage";
 import { HoldingsPage } from "../pages/HoldingsPage";
 import { MarketDataPage } from "../pages/MarketDataPage";
-import { PnlPage } from "../pages/PnlPage";
 import { PerformancePage } from "../pages/PerformancePage";
 import { RebalancePage } from "../pages/RebalancePage";
 import { SnapshotsPage } from "../pages/SnapshotsPage";
@@ -50,16 +49,14 @@ const router = createBrowserRouter([
   {
     path: "/",
     element: <AppShell />,
-    children: APP_ROUTES.map((route) => {
+    children: [...APP_ROUTES.map((route) => {
       const element = route.path === "/"
         ? <DashboardPage />
         : route.path === "/allocation"
           ? <AssetClassesPage />
           : route.path === "/holdings"
             ? <HoldingsPage />
-            : route.path === "/analysis"
-              ? <PnlPage />
-              : route.path === "/performance"
+            : route.path === "/performance"
               ? <PerformancePage />
               : route.path === "/rebalance"
                 ? <RebalancePage />
@@ -73,7 +70,7 @@ const router = createBrowserRouter([
         path: route.path === "/" ? undefined : route.path.slice(1),
         element,
       };
-    }),
+    }), { path: "analysis", element: <Navigate to="/performance?tab=holdings" replace /> }],
   },
 ]);
 

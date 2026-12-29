@@ -105,3 +105,41 @@ test("contribution treemap fills one rectangle with exact amount-weighted areas 
   await section.getByText("查看全部 5 个标的明细").click();
   await expect(section.getByText("零贡献（E）")).toBeVisible();
 });
+
+
+test("unified analysis keeps holdings and the calendar available under one navigation entry",async({page},testInfo)=>{
+  await page.clock.install({time:new Date("2026-12-29T07:00:00Z")});
+  await seedPortfolio(page);
+  await page.route("**/api/performance**",route=>route.fulfill({json:{...report,summary:cumulativeReport}}));
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/analysis");
+  await expect(page).toHaveURL(/\/performance\?tab=holdings$/);
+  await expect(page.getByRole("heading",{name:"持仓明细"})).toBeVisible();
+  await expect(page.getByRole("button",{name:/累计收益/})).toContainText("−385.50");
+  await expect(page.getByRole("columnheader",{name:"当前价（原币）"})).toBeVisible();
+  expect(await page.getByRole("columnheader",{name:"浮动盈亏"}).evaluate(el=>el.getBoundingClientRect().right <= innerWidth)).toBe(true);
+  await expect(page.getByRole("region",{name:"收益图表"})).toHaveCount(0);
+  await page.getByRole("button",{name:"交易币种",exact:true}).click();
+  await expect(page.getByRole("columnheader",{name:"交易币种市值"})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  await page.screenshot({path:testInfo.outputPath("unified-holdings-mobile.png"),fullPage:true,animations:"disabled"});
+  await page.getByRole("button",{name:"打开导航"}).click();
+  const nav=page.getByRole("dialog",{name:"主导航"});
+  await expect(nav.getByRole("link",{name:"盈亏分析"})).toHaveCount(0);
+  await expect(nav.getByRole("link",{name:"收益分析"})).toHaveCount(1);
+  await nav.getByRole("link",{name:"收益分析"}).click();
+  await expect(page.getByRole("region",{name:"收益图表"})).toBeVisible();
+  await page.getByRole("button",{name:"持仓盈亏",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"持仓明细"})).toBeVisible();
+  await page.getByRole("button",{name:/本年收益/}).click();
+  await expect(page.getByRole("button",{name:"本年",exact:true})).toHaveAttribute("aria-pressed","true");
+  await expect(page.getByRole("region",{name:"收益图表"})).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading",{name:"持仓明细"})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading",{name:"持仓明细"})).toBeVisible();
+  await page.setViewportSize({width:1440,height:950});
+  await expect(page.getByRole("link",{name:"收益分析"})).toBeVisible();
+  await expect(page.getByRole("link",{name:"盈亏分析"})).toHaveCount(0);
+  await page.screenshot({path:testInfo.outputPath("unified-holdings-desktop.png"),fullPage:true,animations:"disabled"});
+});

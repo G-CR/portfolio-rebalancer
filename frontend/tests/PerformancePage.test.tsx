@@ -2,6 +2,7 @@ import { screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { renderWithProviders } from "./testProviders";
+import { portfolioFixture } from "./fixtures";
 import { ContributionTreemap } from "../src/features/performance/ContributionTreemap";
 import { PerformancePage } from "../src/pages/PerformancePage";
 import { shanghaiDate } from "../src/features/snapshots/dateTime";
@@ -154,4 +155,37 @@ it("lets users inspect a tiny tile and keeps zero contributions in the expandabl
   expect(screen.getByRole("status")).toHaveTextContent("小标的");
   await user.click(screen.getByText("查看全部 3 个标的明细"));
   expect(screen.getByText("零标的（ZERO）")).toBeVisible();
+});
+
+it("keeps one shared overview while switching between holdings and calendar; metric cards reopen the calendar",async()=>{
+  const user=userEvent.setup();
+  renderWithProviders(<PerformancePage/>,{handlers:[
+    http.get("/api/performance",()=>HttpResponse.json(report)),
+    http.get("/api/analytics/portfolio",()=>HttpResponse.json(portfolioFixture)),
+  ]});
+  const group=screen.getByRole("group",{name:"收益分析视图"});
+  await user.click(within(group).getByRole("button",{name:"持仓盈亏"}));
+  expect(await screen.findByRole("heading",{name:"持仓明细"})).toBeInTheDocument();
+  expect(screen.getByRole("columnheader",{name:"当前价（原币）"})).toBeInTheDocument();
+  expect(screen.queryByRole("region",{name:"收益图表"})).not.toBeInTheDocument();
+  expect(screen.getAllByRole("button",{name:/累计收益/})).toHaveLength(1);
+  expect(screen.getByText("参考成本")).toBeInTheDocument();
+  expect(screen.getByText("当前市值")).toBeInTheDocument();
+  await user.click(screen.getByRole("button",{name:"交易币种"}));
+  expect(screen.getByRole("columnheader",{name:"交易币种市值"})).toBeInTheDocument();
+  await user.click(screen.getByRole("button",{name:/本年收益/}));
+  expect(within(group).getByRole("button",{name:"收益日历"})).toHaveAttribute("aria-pressed","true");
+  expect(screen.getByRole("region",{name:"收益图表"})).toBeInTheDocument();
+  expect(screen.getByRole("button",{name:"本年"})).toHaveAttribute("aria-pressed","true");
+  expect(screen.queryByRole("heading",{name:"持仓明细"})).not.toBeInTheDocument();
+});
+
+it("opens the holdings view directly using the unified page URL",async()=>{
+  renderWithProviders(<PerformancePage/>,{route:"/performance?tab=holdings",handlers:[
+    http.get("/api/performance",()=>HttpResponse.json(report)),
+    http.get("/api/analytics/portfolio",()=>HttpResponse.json(portfolioFixture)),
+  ]});
+  expect(await screen.findByRole("heading",{name:"持仓明细"})).toBeInTheDocument();
+  expect(screen.getByRole("button",{name:"持仓盈亏"})).toHaveAttribute("aria-pressed","true");
+  expect(screen.queryByRole("region",{name:"收益图表"})).not.toBeInTheDocument();
 });

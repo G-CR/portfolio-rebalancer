@@ -1,5 +1,7 @@
 import { ChevronLeft, ChevronRight, CalendarDays, BarChart3 } from "lucide-react";
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { PnlPage } from "./PnlPage";
 
 import { decimalSign, formatSignedAmount, formatSignedPercent } from "../features/analytics/format";
 import { shanghaiDate } from "../features/snapshots/dateTime";
@@ -83,6 +85,14 @@ function Coverage({row}:{row:PerformancePeriod|undefined}) {
 
 export function PerformancePage() {
   const today=shanghaiDate();
+  const [searchParams,setSearchParams]=useSearchParams();
+  const holdingsView=searchParams.get("tab")==="holdings";
+  function showHoldings(next:boolean) {
+    if(next===holdingsView) return;
+    const params=new URLSearchParams(searchParams);
+    if(next) params.set("tab","holdings"); else params.delete("tab");
+    setSearchParams(params,{preventScrollReset:true});
+  }
   const [preset,setPreset]=useState<Preset>("本月");
   const [range,setRange]=useState<Range>(()=>getRange("本月",today));
   const [draftFrom,setDraftFrom]=useState(monthStart(today));
@@ -166,13 +176,18 @@ export function PerformancePage() {
   return <section className={styles.page} aria-labelledby="performance-title">
     <header className={styles.heading}><div><p className={styles.eyebrow}>INVESTED PERFORMANCE</p>
       <h2 id="performance-title">收益分析</h2><p>已投资资产 · 持仓账面盈亏 · 人民币参考计价</p></div>
-      <div className={styles.asof}>快照更新 <strong>{report?.latest_snapshot_date??"—"}</strong></div></header>
+      <div className={styles.asof}>快照更新 <strong>{allReport?.latest_snapshot_date??report?.latest_snapshot_date??"—"}</strong></div></header>
     <div className={styles.metrics} aria-label="收益概览">
-      {totalCards.map(card=><button className={styles.metricCard} type="button" key={card.label} onClick={()=>choosePreset(card.preset)}>
+      {totalCards.map(card=><button className={styles.metricCard} type="button" key={card.label} onClick={()=>{showHoldings(false);choosePreset(card.preset);}}>
         <span>{card.label}收益</span><strong className={tone(metricValue(card.row,"amount"))}>{display(card.row,"amount")}</strong>
         <small>{display(card.row,"rate")} {card.label==="累计"?"· "+currentStatus:card.row?.reason?"· "+reason(card.row):""}</small>
       </button>)}
     </div>
+    <div className={styles.analysisTabs} role="group" aria-label="收益分析视图">
+      <button type="button" aria-pressed={!holdingsView} onClick={()=>showHoldings(false)}><CalendarDays size={16} aria-hidden="true"/>收益日历</button>
+      <button type="button" aria-pressed={holdingsView} onClick={()=>showHoldings(true)}><BarChart3 size={16} aria-hidden="true"/>持仓盈亏</button>
+    </div>
+    {holdingsView?<PnlPage/>:<>
     <section className={styles.panel} aria-label="收益图表">
       <div className={styles.controls}><div className={styles.segmented} role="group" aria-label="日期区间">{presets.map(p=><button type="button" key={p} aria-pressed={preset===p} onClick={()=>choosePreset(p)}>{p}</button>)}</div>
       <div className={styles.segmented} role="group" aria-label="收益显示单位"><button type="button" aria-pressed={metric==="amount"} onClick={()=>setMetric("amount")}>金额</button><button type="button" aria-pressed={metric==="rate"} onClick={()=>setMetric("rate")}>收益率</button></div></div>
@@ -222,5 +237,6 @@ export function PerformancePage() {
         <><ContributionTreemap key={periodKey(contribution)} items={contribution.contributions}/><Coverage row={contribution}/></>}
     </section>
     <p className={styles.footnote}>全部收益统一为持仓账面浮盈亏变化。首个记录年度采用零基准，累计与首年一致；此后年度按上年末最近有效快照为基准。今日采用最新持仓估值，历史按实际快照。区间包含起止日，使用开始日前最近有效记录与区间末实际记录相减；缺失日不虚构，下次有效记录标注跨日变化。卖出移除原浮盈亏、成本价更正都会体现在账面变化中，不等于实际赚取的交易利润。收益率为账面变动除以期末持仓参考成本，不做几何链接。现金、逆回购及未记录分红不计入。</p>
+    </>}
   </section>;
 }
