@@ -51,6 +51,7 @@ export async function seedPortfolio(
     const url = new URL(route.request().url());
     const path = url.pathname;
     if (!path.startsWith("/api/")) return route.continue();
+    if (path === "/api/auth/session") return route.fulfill({json:{enabled:false,authenticated:true}});
     if (path === "/api/snapshots") {
       const items = Array.from({ length: 180 }, (_, i) => {
         const date = new Date(Date.UTC(2026, 0, 1 + i * 2));

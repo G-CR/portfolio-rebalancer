@@ -16,6 +16,8 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+asyncpg://portfolio:portfolio@db:5432/portfolio"
     public_url: HttpUrl | None = None
+    auth_enabled: bool = False
+    auth_root: Path = Path("/var/lib/portfolio-auth")
     timezone: str = "Asia/Shanghai"
     refresh_hour: int = 8
     refresh_minute: int = 0

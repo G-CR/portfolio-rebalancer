@@ -57,9 +57,18 @@ async function errorDetail(response: Response): Promise<ApiErrorDetail> {
   };
 }
 
+async function raiseApiError(path: string, response: Response): Promise<never> {
+  const detail = await errorDetail(response);
+  if (!path.startsWith("/api/auth/")) {
+    if (response.status === 401) window.dispatchEvent(new CustomEvent("portfolio:auth-required"));
+    else if (response.status === 403 && detail.code === "REAUTH_REQUIRED") window.dispatchEvent(new CustomEvent("portfolio:reauth-required"));
+  }
+  throw new ApiError(response.status, detail);
+}
+
 async function requestResponse<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init);
-  if (!response.ok) throw new ApiError(response.status, await errorDetail(response));
+  if (!response.ok) return raiseApiError(path, response);
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
@@ -75,7 +84,7 @@ export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T
     },
   });
 
-  if (!response.ok) throw new ApiError(response.status, await errorDetail(response));
+  if (!response.ok) return raiseApiError(path, response);
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
@@ -105,7 +114,7 @@ function downloadFilename(disposition: string | null) {
 
 export async function apiDownload(path: string): Promise<{ blob: Blob; filename: string }> {
   const response = await fetch(path, { headers: { Accept: "application/octet-stream" } });
-  if (!response.ok) throw new ApiError(response.status, await errorDetail(response));
+  if (!response.ok) return raiseApiError(path, response);
   return {
     blob: await response.blob(),
     filename: downloadFilename(response.headers.get("Content-Disposition")),

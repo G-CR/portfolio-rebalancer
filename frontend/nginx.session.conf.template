@@ -1,0 +1,102 @@
+# Render __PORTFOLIO_PROXY_KEY__ from the deployment-only 256-bit secret.
+# Never commit a rendered copy. Keep the existing htpasswd read-only.
+limit_req_zone $server_name zone=portfolio_login:1m rate=6r/m;
+
+server {
+    listen 80;
+    server_name localhost;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    location = /api/auth/login {
+        if ($http_origin != "__PORTFOLIO_PUBLIC_ORIGIN__") { return 403; }
+        limit_req zone=portfolio_login burst=6 nodelay;
+        limit_req_status 429;
+        auth_basic "Portfolio";
+        auth_basic_user_file /etc/nginx/.htpasswd;
+        error_page 401 =403 @login_denied;
+        proxy_pass http://api:8000;
+        proxy_set_header Host $host;
+        proxy_set_header Authorization "";
+        proxy_set_header X-Portfolio-Login-Proof "__PORTFOLIO_PROXY_KEY__";
+        proxy_set_header X-Portfolio-Verified-User $remote_user;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        add_header Cache-Control no-store always;
+    }
+
+    location = /api/auth/reauthenticate {
+        if ($http_origin != "__PORTFOLIO_PUBLIC_ORIGIN__") { return 403; }
+        limit_req zone=portfolio_login burst=6 nodelay;
+        limit_req_status 429;
+        auth_basic "Portfolio";
+        auth_basic_user_file /etc/nginx/.htpasswd;
+        error_page 401 =403 @login_denied;
+        proxy_pass http://api:8000;
+        proxy_set_header Host $host;
+        proxy_set_header Authorization "";
+        proxy_set_header X-Portfolio-Login-Proof "__PORTFOLIO_PROXY_KEY__";
+        proxy_set_header X-Portfolio-Verified-User $remote_user;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        add_header Cache-Control no-store always;
+    }
+
+    location @login_denied {
+        auth_basic off;
+        default_type application/json;
+        add_header Cache-Control no-store always;
+        return 403 '{"detail":{"code":"INVALID_CREDENTIALS","message":"用户名或密码不正确。"}}';
+    }
+
+    location = /api/auth/session {
+        proxy_pass http://api:8000;
+        proxy_set_header Host $host;
+        proxy_set_header Authorization "";
+        proxy_set_header X-Portfolio-Login-Proof "";
+        proxy_set_header X-Portfolio-Verified-User "";
+        add_header Cache-Control no-store always;
+    }
+
+    location = /api/auth/logout {
+        proxy_pass http://api:8000;
+        proxy_set_header Host $host;
+        proxy_set_header Authorization "";
+        proxy_set_header X-Portfolio-Login-Proof "";
+        proxy_set_header X-Portfolio-Verified-User "";
+        add_header Cache-Control no-store always;
+    }
+
+    location = /_portfolio_session {
+        internal;
+        proxy_pass http://api:8000/api/auth/verify;
+        proxy_method GET;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Host $host;
+        proxy_set_header Cookie $http_cookie;
+        proxy_set_header Authorization "";
+        proxy_set_header X-Portfolio-Login-Proof "";
+        proxy_set_header X-Portfolio-Verified-User "";
+    }
+
+    location /api/ {
+        auth_request /_portfolio_session;
+        proxy_pass http://api:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Authorization "";
+        proxy_set_header X-Portfolio-Login-Proof "";
+        proxy_set_header X-Portfolio-Verified-User "";
+        add_header Cache-Control no-store always;
+    }
+
+    location /assets/ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+    location / {
+        try_files $uri $uri/ /index.html;
+        add_header Cache-Control "no-cache" always;
+    }
+}

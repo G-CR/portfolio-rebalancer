@@ -1,7 +1,8 @@
-import { ChartPie, Menu, RefreshCw, X } from "lucide-react";
+import { ChartPie, LogOut, Menu, RefreshCw, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 
+import { useAuth } from "../../features/auth/AuthGate";
 import { APP_ROUTES } from "../../app/navigation";
 import type { MarketDataStatus } from "../../api/types";
 import { formatDataTime } from "../../features/analytics/format";
@@ -64,6 +65,7 @@ function latestMarketTime(items: MarketDataStatus[] | undefined) {
 
 export function AppShell() {
   const location = useLocation();
+  const auth=useAuth();
   const isMobileNavigation = useMediaQuery(MOBILE_NAVIGATION_QUERY);
   const [navigationOpen, setNavigationOpen] = useState(false);
   const navigationRef = useRef<HTMLElement>(null);
@@ -243,6 +245,7 @@ export function AppShell() {
             <RefreshCw size={16} aria-hidden="true" />
             <span>{refreshMarketData.isPending ? "正在刷新" : "刷新"}</span>
           </button>
+          {auth.enabled&&<button className={styles.commandButton} type="button" aria-label="退出登录" title="退出登录" disabled={auth.busy} onClick={()=>void auth.logout()}><LogOut size={16} aria-hidden="true"/><span>退出</span></button>}
         </div>
         {refreshFailed ? (
           <div className={styles.refreshAlert} role="alert">

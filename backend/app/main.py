@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 
 from app.api.router import api_router
 from app.core.config import get_settings
+from app.core.auth import AuthConfig, install_auth
 from app.db.session import engine
 from app.db.session import SessionFactory
 from app.services.asset_classes import seed_default_strategy
@@ -44,6 +45,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Portfolio Rebalancer", version="1.0.0", lifespan=lifespan)
+install_auth(app, AuthConfig.from_settings(get_settings()))
 
 
 @app.exception_handler(RequestValidationError)
