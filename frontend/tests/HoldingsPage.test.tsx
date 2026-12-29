@@ -60,7 +60,7 @@ describe("HoldingsPage", () => {
     expect(screen.getByText("SPY → 新标的")).toBeInTheDocument();
     expect(screen.getByText("SPDR S&P 500 ETF Trust · 标普 500 · 长期账户 · 12.0000 份")).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "账户名称" })).toHaveValue(holdingFixture.account_name);
-    const market = screen.getByRole("combobox", { name: "上市市场" });
+    const market = screen.getByRole<HTMLSelectElement>("combobox", { name: "上市市场" });
     expect(market).toHaveValue("US");
     expect([...market.options].map((option) => [option.label, option.value])).toEqual([
       ["美股", "US"],
@@ -503,7 +503,7 @@ describe("HoldingsPage", () => {
     await user.type(screen.getByRole("textbox", { name: "账户名称" }), "证券账户");
     await user.click(screen.getByText("高级设置"));
 
-    const market = screen.getByRole("combobox", { name: "上市市场" });
+    const market = screen.getByRole<HTMLSelectElement>("combobox", { name: "上市市场" });
     const lotSize = screen.getByRole("textbox", { name: "最小交易单位" });
     const precision = screen.getByRole("textbox", { name: "份额小数位" });
 
@@ -613,7 +613,7 @@ describe("HoldingsPage", () => {
     ] });
 
     await user.click(await screen.findByRole("button", { name: "添加第一个持仓" }));
-    const market = screen.getByRole("combobox", { name: "上市市场" });
+    const market = screen.getByRole<HTMLSelectElement>("combobox", { name: "上市市场" });
     expect([...market.options].filter((option) => option.value).map((option) => [option.label, option.value])).toEqual([
       ["美股", "US"],
       ["上海 A 股", "SH"],

@@ -13,6 +13,7 @@ export const decisionFixture = { status: "normal", title: "配置正常", reason
 export const server = setupServer(
   http.get('/api/ledger/entries', () => HttpResponse.json([])),
   http.get('/api/ledger/statistics', () => HttpResponse.json({period: null, currencies: [], reference_pnl_cny: null, incomplete_reasons: [], holdings: []})),
+  http.get("/api/snapshots", () => HttpResponse.json({ items: [], total: 0, page: 1, page_size: 100 })),
   http.get("/api/decision", () => HttpResponse.json(decisionFixture)),
   http.get("/api/decision/settings", () => HttpResponse.json({ review_day: 1, notification_mode: "daily", monthly_email: false, last_checked_at: null, last_reviewed_at: null })),
   http.get("/api/settings/rebalance-defaults", () => HttpResponse.json({

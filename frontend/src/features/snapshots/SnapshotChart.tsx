@@ -1,3 +1,4 @@
+import { assetColor } from "../analytics/palette";
 import { ReferenceArea, ReferenceDot, Line, LineChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import type { SnapshotSummary } from "../../api/types";
@@ -37,7 +38,7 @@ function eventLabel(type: SnapshotSummary["snapshot_type"]) {
   return null;
 }
 
-export function SnapshotChart({ items, metric, events = [] }: { items: SnapshotSummary[]; metric: SnapshotMetric; events?: LedgerEntry[] }) {
+export function SnapshotChart({ items, metric, events = [], assetClass }: { assetClass?: string; items: SnapshotSummary[]; metric: SnapshotMetric; events?: LedgerEntry[] }) {
   const ordered = [...items].sort((a, b) => a.captured_at.localeCompare(b.captured_at));
   const normalized = normalizeDecimalSeries(ordered.map((item) => metricValue(item, metric)));
   const chartData = ordered.map((item, index) => ({
@@ -92,7 +93,7 @@ export function SnapshotChart({ items, metric, events = [] }: { items: SnapshotS
                 label={{ value: eventLabel(item.snapshot_type) ?? "", position: "top", fontSize: 10 }}
               />
             ))}
-            <Line type="monotone" dataKey="chartValue" stroke="var(--color-actual)" strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 5 }} />
+            <Line type="monotone" dataKey="chartValue" stroke={assetClass ? assetColor(assetClass) : "var(--color-actual)"} strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 5 }} />
           </LineChart>
         </ResponsiveContainer>
       </div>

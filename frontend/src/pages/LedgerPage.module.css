@@ -1,4 +1,4 @@
-.page { display: grid; gap: 28px; padding: 28px; color: var(--color-ink); }
+.page { border-radius: 14px; box-shadow: var(--panel-shadow); background: var(--color-surface); display: grid; gap: 28px; padding: 28px; color: var(--color-ink); }
 .page h2 { margin: 6px 0 12px; font-size: 1.6rem; }
 .page h3 { margin: 0 0 16px; font-size: 1.05rem; }
 .page p { line-height: 1.7; color: var(--color-muted); }

@@ -7,6 +7,10 @@ import { rebalancePreviewFixture } from "./fixtures";
 function previewWith(overrides: Partial<RebalanceResult>): RebalancePreview {
   return {
     ...rebalancePreviewFixture,
+    fx_comparison: {
+      ...rebalancePreviewFixture.fx_comparison,
+      result: { ...rebalancePreviewFixture.fx_comparison.result, trades: [...rebalancePreviewFixture.fx_comparison.result.trades] },
+    },
     result: {
       ...rebalancePreviewFixture.result,
       ...overrides,

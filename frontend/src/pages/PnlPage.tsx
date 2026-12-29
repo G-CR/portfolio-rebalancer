@@ -1,3 +1,4 @@
+import { assetColor } from "../features/analytics/palette";
 import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis } from "recharts";
@@ -97,7 +98,7 @@ function CurrentHoldingPnl() {
             const pnl = view === "trade" ? item.unrealized_pnl_trade_currency : item.unrealized_pnl;
             const state = pnlState(pnl);
             const amount = view === "trade" ? formatSignedCurrency(pnl, item.trade_currency) : formatSignedAmount(pnl);
-            return <tr key={item.holding_id}><td><strong>{item.symbol}</strong><span>{assetClass?.name}</span></td><td>{prefix}{formatAmount(cost, 2)}</td><td>{prefix}{formatAmount(market, 2)}</td><td><span className={`${styles.pnlValue} ${state.className}`}><small>{state.label}</small><span>{amount}</span></span></td><td>{formatPercent(item.unrealized_return, 2)}</td><td>{view === "trade" ? formatSignedCurrency(item.unrealized_pnl_trade_currency, item.trade_currency) : formatSignedAmount(item.price_effect)}</td><td>{view === "trade" ? "不适用" : formatSignedAmount(item.fx_effect)}</td></tr>;
+            return <tr key={item.holding_id}><td><strong>{item.symbol}</strong><span>{assetClass && <i className="asset-dot" style={{ background: assetColor(assetClass.name) }} />}{assetClass?.name}</span></td><td>{prefix}{formatAmount(cost, 2)}</td><td>{prefix}{formatAmount(market, 2)}</td><td><span className={`${styles.pnlValue} ${state.className}`}><small>{state.label}</small><span>{amount}</span></span></td><td>{formatPercent(item.unrealized_return, 2)}</td><td>{view === "trade" ? formatSignedCurrency(item.unrealized_pnl_trade_currency, item.trade_currency) : formatSignedAmount(item.price_effect)}</td><td>{view === "trade" ? "不适用" : formatSignedAmount(item.fx_effect)}</td></tr>;
           })}</tbody>
         </table>
       </div>

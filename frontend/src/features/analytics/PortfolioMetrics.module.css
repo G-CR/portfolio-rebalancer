@@ -1,0 +1,22 @@
+.hero { padding: 20px 28px; color: var(--color-muted); font-size: 14px; }
+.head { display: flex; justify-content: space-between; align-items: start; gap: 12px; flex-wrap: wrap; }
+.label { display: flex; align-items: center; font-weight: 550; }
+.hero button { border: none; background: transparent; border-radius: 9px; cursor: pointer; }
+.label button { display: grid; place-items: center; width: 38px; }
+.hero button:hover { color: var(--color-actual); }
+.head strong { display: block; color: var(--color-ink); font-size: clamp(28px, 3.3vw, 46px); line-height: 1.2; letter-spacing: -.035em; margin: 0 0 6px; overflow-wrap: anywhere; }
+.head b { font-size: 18px; margin-left: 6px; }
+.range { display: flex; gap: 2px; border-radius: 12px; background: var(--color-subtle); padding: 3px; }
+.range button { min-height: 32px; padding-inline: 14px; font-size: 13px; }
+.range button[aria-pressed=true] { background: white; box-shadow: var(--panel-shadow); color: var(--color-ink); font-weight: 600; }
+.plot { height: 190px; margin: 10px 0 16px; }
+.plot small { display: block; text-align: right; font-size: 11px; }
+.tip { color: var(--color-ink); background: white; padding: 8px 12px; border-radius: 10px; box-shadow: var(--panel-shadow); }
+.hero p { padding-top: 14px; border-top: 1px solid var(--color-rule); margin-bottom: 0; }
+.hero p button { color: var(--color-actual); }
+@media(max-width: 760px) {
+  .hero { padding: 16px; }
+  .range { width: 100%; }
+  .range button { flex: 1; padding-inline: 2px; min-height: 38px; }
+  .plot { height: 156px; }
+}

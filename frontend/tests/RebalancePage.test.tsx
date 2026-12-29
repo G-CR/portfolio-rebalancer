@@ -1,3 +1,4 @@
+import type { RebalanceValuationBasis } from "../src/api/types";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -14,7 +15,7 @@ function previewHandlers() {
     http.get("/api/holdings", () => HttpResponse.json([holdingFixture])),
     http.get("/api/settings/rebalance-defaults", () => HttpResponse.json(rebalanceDefaultsFixture)),
     http.post("/api/rebalance/preview", async ({ request }) => {
-      const payload = await request.json() as { valuation_basis: string };
+      const payload = await request.json() as { valuation_basis: RebalanceValuationBasis };
       return HttpResponse.json({
         ...rebalancePreviewFixture,
         valuation_basis: payload.valuation_basis,
@@ -27,7 +28,7 @@ function previewHandlers() {
   ];
 }
 
-function succeededPreviewJob(result = rebalancePreviewFixture) {
+function succeededPreviewJob(result: Omit<typeof rebalancePreviewFixture, "valuation_basis"> & { valuation_basis: RebalanceValuationBasis } = rebalancePreviewFixture) {
   return { id: "preview-job-test", status: "succeeded", result, error: null };
 }
 
@@ -289,7 +290,7 @@ it("keeps valuation-basis changes local until calculation is requested", async (
       http.get("/api/holdings", () => HttpResponse.json([holdingFixture])),
       http.get("/api/settings/rebalance-defaults", () => HttpResponse.json(rebalanceDefaultsFixture)),
       http.post("/api/rebalance/preview-jobs", async ({ request }) => {
-        const payload = await request.json() as { valuation_basis: string };
+        const payload = await request.json() as { valuation_basis: RebalanceValuationBasis };
         requestedBases.push(payload.valuation_basis);
         return HttpResponse.json(succeededPreviewJob({ ...rebalancePreviewFixture, valuation_basis: payload.valuation_basis }));
       }),

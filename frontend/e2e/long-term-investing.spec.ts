@@ -31,7 +31,7 @@ test('monthly review requires an explicit acknowledgement', async ({ page }) => 
   await page.goto('/');
   await expect(page.getByText('本月配置待复核', {exact: false})).toBeVisible();
   await page.getByRole('button', {name: '已复核', exact: true}).click();
-  await expect(page.getByText('下次月度复核', {exact: false})).toBeVisible();
+  await expect(page.getByRole('region', { name: '月度配置复核' }).getByText('下次月度复核 · 2026-11-01')).toBeVisible();
   await expect(page.getByRole('button', {name: '已复核', exact: true})).toHaveCount(0);
   await page.screenshot({path: 'test-results/long-term-dashboard.png', fullPage: true});
 });

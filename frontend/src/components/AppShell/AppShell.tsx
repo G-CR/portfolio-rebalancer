@@ -1,4 +1,4 @@
-import { Menu, RefreshCw, X } from "lucide-react";
+import { ChartPie, Menu, RefreshCw, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 
@@ -161,7 +161,7 @@ export function AppShell() {
         aria-modal={modalNavigationOpen ? true : undefined}
       >
         <div className={styles.brand}>
-          <img className={styles.brandMark} src="/favicon.svg?v=coin-20260930" alt="" width={28} height={28} aria-hidden="true" />
+          <ChartPie className={styles.brandMark} aria-hidden="true" />
           <span className={styles.brandText}>组合校准台</span>
           {modalNavigationOpen ? (
             <button
@@ -227,7 +227,7 @@ export function AppShell() {
           </div>
         </div>
         <div className={styles.topbarCommands}>
-          <div className={styles.dataTime} data-status={status.tone}>
+          <div aria-live="polite" className={styles.dataTime} data-status={status.tone}>
             <span>最近市场数据</span>
             <strong>{mostRecentMarketTime ? formatDataTime(mostRecentMarketTime) : status.label}</strong>
             <small>{mostRecentMarketTime ? status.label : null}</small>
@@ -235,6 +235,7 @@ export function AppShell() {
           <button
             className={styles.commandButton}
             type="button"
+            aria-label={refreshMarketData.isPending ? "正在刷新" : "刷新"}
             title="刷新市场数据"
             disabled={refreshMarketData.isPending}
             onClick={() => void refresh()}

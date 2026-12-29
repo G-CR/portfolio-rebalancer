@@ -1,3 +1,4 @@
+import { assetColor, pnlTone } from "../analytics/palette";
 import { ChevronDown, Plus } from "lucide-react";
 import { Fragment, useState } from "react";
 
@@ -119,7 +120,7 @@ export function HoldingsTable({ holdings, assetClasses, analyticsById, incomplet
                       {!holding.is_active ? <em>已归档</em> : null}
                     </div>
                   </td>
-                  <td className={styles.secondaryColumn}><div className={styles.stack}><span>{holding.account_name}</span><small>{assetNames.get(holding.asset_class_id) ?? "未分类"}</small></div></td>
+                  <td className={styles.secondaryColumn}><div className={styles.stack}><span>{holding.account_name}</span><small><i className="asset-dot" style={{ background: assetColor(assetNames.get(holding.asset_class_id) ?? "未分类") }} />{assetNames.get(holding.asset_class_id) ?? "未分类"}</small></div></td>
                   <td className={styles.secondaryColumn}><span className={styles.currency}>{holding.trade_currency}</span></td>
                   <td className={styles.numeric}>{holding.quantity}</td>
                   <td className={`${styles.numeric} ${styles.costColumn}`}>{formatDecimal(holding.average_cost_price, 3)}</td>
@@ -127,7 +128,7 @@ export function HoldingsTable({ holdings, assetClasses, analyticsById, incomplet
                   <td className={`${styles.numeric} ${styles.marketColumn}`}>{analytics ? <MarketValue value={formatDecimal(analytics.current_price)} status={analytics.price_status} /> : <span className={styles.pendingData}>{priceMissing ? "数据缺失" : "--"}</span>}</td>
                   <td className={`${styles.numeric} ${styles.marketColumn}`}>{analytics ? <MarketValue value={formatDecimal(analytics.current_fx_to_cny)} status={analytics.fx_status} /> : <span className={styles.pendingData}>{fxMissing ? "数据缺失" : "--"}</span>}</td>
                   <td className={`${styles.numeric} ${styles.priorityMarket}`}>{analytics ? <><span className={styles.desktopAmount}>{formatAmount(analytics.market_value_cny, 2)}</span><span className={styles.mobileAmount}>{formatAmount(analytics.market_value_cny, 0)}</span></> : <span className={styles.pendingData}>{anyMissing ? "数据缺失" : "--"}</span>}</td>
-                  <td className={`${styles.numeric} ${styles.priorityMarket}`}>{analytics ? <><span className={styles.desktopAmount}>{formatSignedAmount(analytics.unrealized_pnl)}</span><span className={styles.mobileAmount}>{formatSignedAmount(analytics.unrealized_pnl, 0)}</span></> : <span className={styles.pendingData}>{anyMissing ? "数据缺失" : "--"}</span>}</td>
+                  <td className={`${styles.numeric} ${styles.priorityMarket}`} data-pnl={analytics && pnlTone(analytics.unrealized_pnl)}>{analytics ? <><span className={styles.desktopAmount}>{formatSignedAmount(analytics.unrealized_pnl)}</span><span className={styles.mobileAmount}>{formatSignedAmount(analytics.unrealized_pnl, 0)}</span></> : <span className={styles.pendingData}>{anyMissing ? "数据缺失" : "--"}</span>}</td>
                   <td className={styles.desktopActionsColumn}>
                     {holding.is_active ? (
                       <div className={styles.actions}>

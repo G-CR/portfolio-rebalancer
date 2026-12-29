@@ -1,6 +1,6 @@
 export const PORTFOLIO_TIME_ZONE = "Asia/Shanghai";
 
-export type SnapshotRange = "30" | "90" | "all";
+export type SnapshotRange = "30" | "90" | "180" | "365" | "all";
 
 function dateParts(value: Date, timeZone: string) {
   const parts = new Intl.DateTimeFormat("en-CA", {

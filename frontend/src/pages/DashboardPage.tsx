@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { AllocationOverview } from "./AllocationOverview";
 import { RefreshCw } from "lucide-react";
 
 import { ApiError } from "../api/client";
@@ -29,6 +31,8 @@ function IncompleteState({ error, onRetry }: { error: ApiError; onRetry: () => v
 }
 
 export function DashboardPage() {
+  const [hidden, setHidden] = useState(false);
+  const [showRails, setShowRails] = useState(false);
   const portfolio = usePortfolioAnalytics();
   const decision = useDecision();
   const banner = decision.data ? <LongTermDecisionBanner decision={decision.data} /> : decision.isError ? <PageError title="配置判断无法载入" message="请重试载入配置判断。" retryLabel="重试配置判断" onRetry={() => void decision.refetch()} /> : <p role="status">正在载入配置判断...</p>;
@@ -52,12 +56,18 @@ export function DashboardPage() {
   const groups = [["国内行情", domestic], ["美股行情", overseas], ["USD/CNY", fx]] as const;
 
   return (
-    <section className={styles.page} aria-label="组合总览">
-      {banner}
-      <PortfolioMetrics portfolio={data} />
+    <section className={[styles.page, styles.dashboard].join(" ")} aria-label="组合总览">
+      <div className={styles.judgment}>{banner}</div>
+      <PortfolioMetrics portfolio={data} hidden={hidden} onToggle={() => setHidden(!hidden)} />
       <section className={styles.rails} aria-labelledby="allocation-title">
-        <div className={styles.sectionHeading}><div><p>ALLOCATION CALIBRATION</p><h2 id="allocation-title">资产配置校准</h2></div><span>允许偏离 ±{formatPercentagePoints(data.tolerance)}</span></div>
-        <div className={styles.railGrid}>
+        <div className={styles.sectionHeading}>
+          <div><h2 id="allocation-title">资产配置校准</h2><span>允许偏离 ±{formatPercentagePoints(data.tolerance)}</span></div>
+          <div className={styles.switcher} role="group" aria-label="配置视图">
+            <button type="button" aria-pressed={!showRails} onClick={() => setShowRails(false)}>占比对比</button>
+            <button type="button" aria-pressed={showRails} onClick={() => setShowRails(true)}>校准尺</button>
+          </div>
+        </div>
+        {showRails ? <div className={styles.railGrid}>
           {data.asset_classes.map((item) => <CalibrationRail
             key={item.id}
             assetName={item.name}
@@ -71,11 +81,11 @@ export function DashboardPage() {
             deviationText={formatSignedPercentagePoints(item.drift)}
             toleranceValueText={formatPercentagePoints(data.tolerance).replace(/pp$/, "")}
           />)}
-        </div>
+        </div> : <AllocationOverview hidden={hidden} portfolio={data} />}
       </section>
-      <PnlBreakdown portfolio={data} />
+      {!hidden && <PnlBreakdown portfolio={data} />}
       <section className={styles.dataStatus} aria-labelledby="data-status-title">
-        <div className={styles.sectionHeading}><div><p>INPUT STATUS</p><h2 id="data-status-title">数据状态</h2></div>{data.has_stale_data ? <strong>数据已过期</strong> : data.has_manual_data ? <strong>包含手动值</strong> : <strong>数据有效</strong>}</div>
+        <div className={styles.sectionHeading}><div><h2 id="data-status-title">数据状态</h2></div>{data.has_stale_data ? <strong>数据已过期</strong> : data.has_manual_data ? <strong>包含手动值</strong> : <strong>组合输入有效</strong>}</div>
         <div className={styles.statusGrid}>{groups.map(([label, items]) => {
           const attention = items.find((item) => item.status === "stale") ?? items.find((item) => item.status === "manual") ?? items[0];
           const source = attention?.source === "manual" ? "手动覆盖" : attention?.source ?? "本机";

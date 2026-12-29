@@ -33,6 +33,7 @@ function expectAnalyticsInvalidated(queryClient: ReturnType<typeof createQueryCl
 }
 
 const createPayload = {
+  preferred_data_source: holdingFixture.preferred_data_source,
   asset_class_id: holdingFixture.asset_class_id,
   symbol: holdingFixture.symbol,
   name: holdingFixture.name,

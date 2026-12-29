@@ -1,4 +1,4 @@
-import { Filter, Plus } from "lucide-react";
+import { Filter, Plus, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { ApiError } from "../api/client";
@@ -20,6 +20,7 @@ import { PageError, PageLoading } from "./PageState";
 type OpenDrawer = Exclude<HoldingCommand, "archive"> | null;
 
 export function HoldingsPage() {
+  const [search, setSearch] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const holdings = useHoldings(showArchived);
   const assetClasses = useAssetClasses();
@@ -80,6 +81,11 @@ export function HoldingsPage() {
 
   const activeCount = holdings.data.filter((item) => item.is_active).length;
   const archivedCount = holdings.data.filter((item) => !item.is_active).length;
+  const query = search.trim().toLowerCase();
+  const matches = holdings.data.filter((holding) =>
+    holding.is_active !== showArchived &&
+    [holding.name, holding.symbol, holding.account_name].some((field) => field.toLowerCase().includes(query)),
+  );
   const filterLoading = holdings.isFetching && !holdings.isPending;
   const selectedAssetClassName = selected
     ? assetClasses.data.find((assetClass) => assetClass.id === selected.asset_class_id)?.name ?? "未知资产类别"
@@ -93,9 +99,18 @@ export function HoldingsPage() {
           <button className={styles.addButton} type="button" onClick={() => { setNotice(null); setAddOpen(true); }}>
             <Plus size={16} aria-hidden="true" />添加持仓
           </button>
-          <label className={styles.filter}><Filter size={15} aria-hidden="true" /><input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />仅显示已归档持仓</label>
+          <label className={styles.filter}><Filter size={15} aria-hidden="true" /><input type="checkbox" checked={showArchived} onChange={(event) => { setSearch(""); setShowArchived(event.target.checked); }} />仅显示已归档持仓</label>
         </div>
       </header>
+      <div className={styles.search}>
+        <label>
+          <Search size={16} aria-hidden="true" />
+          <input type="search" aria-label="搜索持仓" placeholder="搜索代码、名称或账户" value={search}
+            onChange={(event) => setSearch(event.target.value)} />
+        </label>
+        <span aria-live="polite">{query ? `找到 ${matches.length} 条持仓` : null}</span>
+        {search && <button type="button" onClick={() => setSearch("")}>清除搜索</button>}
+      </div>
       {error ? <div className={styles.alert} role="alert">{error}</div> : null}
       {notice ? <div ref={noticeRef} className={styles.notice} role="status" tabIndex={-1}>{notice}</div> : null}
       {analyticsIncomplete ? <HoldingsMarketDataNotice items={incompleteItems} /> : null}
@@ -111,7 +126,8 @@ export function HoldingsPage() {
         <div className={styles.emptyState}><strong>没有已归档持仓</strong><p>当前所有持仓都处于启用状态。</p></div>
       ) : null}
       {((!showArchived && activeCount > 0) || (showArchived && archivedCount > 0)) ? (
-        <HoldingsTable holdings={holdings.data} assetClasses={assetClasses.data} analyticsById={analyticsById} incompleteById={incompleteById} showArchived={showArchived} onCommand={(holding, next) => void command(holding, next)} />
+        matches.length === 0 ? <div className={styles.filterStatus}>没有匹配的持仓，请更换关键词。</div> :
+        <HoldingsTable holdings={matches} assetClasses={assetClasses.data} analyticsById={analyticsById} incompleteById={incompleteById} showArchived={showArchived} onCommand={(holding, next) => void command(holding, next)} />
       ) : null}
       <footer className={styles.statusBar}><span>{activeCount} 个启用持仓{showArchived ? ` · ${archivedCount} 个已归档` : ""}</span><span>成本字段来自手工维护 · 不含已实现盈亏</span></footer>
 
