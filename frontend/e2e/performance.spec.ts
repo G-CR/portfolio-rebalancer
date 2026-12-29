@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { seedPortfolio } from "./fixtures/portfolio";
+import { portfolioFixture } from "../tests/fixtures";
 
 const values=[180,-115,64,-220,0,0,320,47,-125,180,-300,0,0,290,-140,-60,-120,95,0,0,-75,140,-65,260,-81,0,0,-59,123];
 const rows=values.map((v,i)=>{
@@ -18,7 +19,7 @@ const report={first_snapshot_date:"2026-11-30",latest_snapshot_date:"2026-12-29"
 
 test("performance calendar renders and switches in desktop and mobile with mock data",async({page},testInfo)=>{
   await page.clock.install({time:new Date("2026-12-29T07:00:00Z")});
-  await seedPortfolio(page);
+  await seedPortfolio(page,"balanced",{analytics:{...portfolioFixture,unrealized_pnl:"-385.50",unrealized_return:"-0.03855"}});
   await page.route("**/api/performance**",route=>route.fulfill({json:report}));
   await page.setViewportSize({width:1440,height:1000});
   await page.goto("/performance");
@@ -39,4 +40,12 @@ test("performance calendar renders and switches in desktop and mobile with mock 
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth);
   expect(overflow).toBe(false);
   await page.screenshot({path:testInfo.outputPath("performance-mobile.png"),fullPage:true,animations:"disabled"});
+  const cumulative=page.getByRole("button",{name:/累计收益/});
+  await expect(cumulative).toContainText("−385.50");
+  await cumulative.click();
+  await expect(page.getByRole("button",{name:/全部累计收益/})).toContainText("−385.50");
+  await page.getByRole("button",{name:"收益率",exact:true}).click();
+  await expect(page.getByRole("button",{name:/全部累计收益/})).toContainText("−3.86%");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+
 });
