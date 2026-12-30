@@ -203,3 +203,8 @@
     transition: none;
   }
 }
+
+.marker { transition: left var(--motion-standard); }
+.planned { animation: projected-marker 240ms var(--motion-ease); }
+@keyframes projected-marker { from { left:var(--marker-start); } }
+@media(prefers-reduced-motion:reduce) { .marker{transition:none} .planned{animation:none} }

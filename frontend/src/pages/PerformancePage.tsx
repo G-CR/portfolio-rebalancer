@@ -1,3 +1,5 @@
+import { AnimatedValue } from "../components/AnimatedValue/AnimatedValue";
+import { SelectionPill } from "../components/SelectionPill";
 import { InlineExplanation } from "../components/InlineExplanation/InlineExplanation";
 import { ChevronLeft, ChevronRight, CalendarDays, BarChart3 } from "lucide-react";
 import { useState } from "react";
@@ -180,25 +182,25 @@ export function PerformancePage() {
       <div className={styles.asof}>快照更新 <strong>{allReport?.latest_snapshot_date??report?.latest_snapshot_date??"—"}</strong></div></header>
     <div className={styles.metrics} aria-label="收益概览">
       {totalCards.map(card=><button className={styles.metricCard} type="button" key={card.label} onClick={()=>{showHoldings(false);choosePreset(card.preset);}}>
-        <span>{card.label}收益</span><strong className={tone(metricValue(card.row,"amount"))}>{display(card.row,"amount")}</strong>
+        <span>{card.label}收益</span><strong className={tone(metricValue(card.row,"amount"))}><AnimatedValue text={display(card.row,"amount")}/></strong>
         <small>{display(card.row,"rate")} {card.label==="累计"?"· "+currentStatus:card.row?.reason?"· "+reason(card.row):""}</small>
       </button>)}
     </div>
     <div className={styles.analysisTabs} role="group" aria-label="收益分析视图">
-      <button type="button" aria-pressed={!holdingsView} onClick={()=>showHoldings(false)}><CalendarDays size={16} aria-hidden="true"/>收益日历</button>
-      <button type="button" aria-pressed={holdingsView} onClick={()=>showHoldings(true)}><BarChart3 size={16} aria-hidden="true"/>持仓盈亏</button>
+      <button type="button" aria-pressed={!holdingsView} onClick={()=>showHoldings(false)}>{!holdingsView&&<SelectionPill id="analysis-view" className={styles.selectionPill}/>}<CalendarDays size={16} aria-hidden="true"/>收益日历</button>
+      <button type="button" aria-pressed={holdingsView} onClick={()=>showHoldings(true)}>{holdingsView&&<SelectionPill id="analysis-view" className={styles.selectionPill}/>}<BarChart3 size={16} aria-hidden="true"/>持仓盈亏</button>
     </div>
     {holdingsView?<PnlPage/>:<>
     <section className={styles.panel} aria-label="收益图表">
-      <div className={styles.controls}><div className={styles.segmented} role="group" aria-label="日期区间">{presets.map(p=><button type="button" key={p} aria-pressed={preset===p} onClick={()=>choosePreset(p)}>{p}</button>)}</div>
-      <div className={styles.segmented} role="group" aria-label="收益显示单位"><button type="button" aria-pressed={metric==="amount"} onClick={()=>setMetric("amount")}>金额</button><button type="button" aria-pressed={metric==="rate"} onClick={()=>setMetric("rate")}>收益率</button></div></div>
+      <div className={styles.controls}><div className={styles.segmented} role="group" aria-label="日期区间">{presets.map(p=><button type="button" key={p} aria-pressed={preset===p} onClick={()=>choosePreset(p)}>{preset===p&&<SelectionPill id="analysis-preset" className={styles.selectionPill}/>}<span>{p}</span></button>)}</div>
+      <div className={styles.segmented} role="group" aria-label="收益显示单位"><button type="button" aria-pressed={metric==="amount"} onClick={()=>setMetric("amount")}>{metric==="amount"&&<SelectionPill id="analysis-unit" className={styles.selectionPill}/>}金额</button><button type="button" aria-pressed={metric==="rate"} onClick={()=>setMetric("rate")}>{metric==="rate"&&<SelectionPill id="analysis-unit" className={styles.selectionPill}/>}收益率</button></div></div>
       {preset==="自定义"&&<div className={styles.custom}>
         <label>开始日期<input type="date" value={draftFrom} max={today} onChange={e=>setDraftFrom(e.target.value)}/></label>
         <label>结束日期<input type="date" value={draftTo} max={today} onChange={e=>setDraftTo(e.target.value)}/></label>
         <button type="button" onClick={applyRange}>应用区间</button>{error&&<small role="alert">{error}</small>}
       </div>}
       <div className={styles.grains} role="group" aria-label="收益粒度">{grains.map(g=><button type="button" key={g} aria-pressed={grain===g} onClick={()=>chooseGrain(g)}>{g}</button>)}</div>
-      <div className={styles.chartHeading}><div className={styles.segmented} role="group" aria-label="图形"><button type="button" aria-pressed={view==="calendar"} onClick={()=>setView("calendar")}><CalendarDays size={15} aria-hidden="true"/> 日历图</button><button type="button" aria-pressed={view==="bar"} onClick={()=>setView("bar")}><BarChart3 size={15} aria-hidden="true"/> 柱状图</button></div>
+      <div className={styles.chartHeading}><div className={styles.segmented} role="group" aria-label="图形"><button type="button" aria-pressed={view==="calendar"} onClick={()=>setView("calendar")}>{view==="calendar"&&<SelectionPill id="analysis-chart" className={styles.selectionPill}/>}<CalendarDays size={15} aria-hidden="true"/> 日历图</button><button type="button" aria-pressed={view==="bar"} onClick={()=>setView("bar")}>{view==="bar"&&<SelectionPill id="analysis-chart" className={styles.selectionPill}/>}<BarChart3 size={15} aria-hidden="true"/> 柱状图</button></div>
       {grain==="日收益"&&<div className={styles.month}><button aria-label="上一月" type="button" disabled={!canPrev} onClick={()=>changeMonth(-1)}><ChevronLeft size={18}/></button><strong>{month.slice(0,4)}年 {Number(month.slice(-2))}月</strong><button aria-label="下一月" type="button" disabled={!canNext} onClick={()=>changeMonth(1)}><ChevronRight size={18}/></button></div>}</div>
       {active.isPending&&<p role="status" className={styles.state}>正在计算收益…</p>}
       {active.isError&&<p role="alert" className={styles.state}>收益数据加载失败。<button type="button" onClick={()=>void active.refetch()}>重试</button></p>}
@@ -226,7 +228,7 @@ export function PerformancePage() {
               <span>{labelFor(row)}</span><span className={styles.barTrack}><i className={styles.barZero}/><i className={num<0?styles.barLoss:styles.barGain} style={{width:(Math.abs(num)/maxBar*50)+"%",left:num<0?(50-Math.abs(num)/maxBar*50)+"%":"50%"}}/></span>
               <strong className={tone(value)}>{display(row,metric)}{row.reason&&<small>{reason(row)}</small>}</strong></button>;})}
         </div>}
-        <div className={styles.summary}><div><span>{isAll?"累计收益":"所选区间收益"}</span><strong className={tone(metricValue(summaryRow,metric))}>{display(summaryRow,metric)}</strong>{isAll?<small className={styles.coverage}>{currentStatus}</small>:<Coverage row={summaryRow}/>}</div>
+        <div className={styles.summary}><div><span>{isAll?"累计收益":"所选区间收益"}</span><strong className={tone(metricValue(summaryRow,metric))}><AnimatedValue text={display(summaryRow,metric)}/></strong>{isAll?<small className={styles.coverage}>{currentStatus}</small>:<Coverage row={summaryRow}/>}</div>
         </div>
         {report&&!report.first_snapshot_date&&<p className={styles.state}>尚无历史快照，生成至少两条日终快照后可计算收益。</p>}
       </>}
@@ -235,7 +237,7 @@ export function PerformancePage() {
       <div className={styles.contributionHeading}><div><h3>标的收益贡献</h3><p>{currentContribution?"当前持仓":selectedRow?labelFor(selectedRow):"所选区间"} · 人民币收益金额</p></div>
       {selectedRow&&<button type="button" onClick={()=>setSelected(null)}>查看整个区间</button>}</div>
       {contribution?.pnl==null?<p className={styles.state}>{reason(contribution)}，暂无可核验的标的贡献。</p>:
-        <><ContributionTreemap key={periodKey(contribution)} items={contribution.contributions}/><Coverage row={contribution}/></>}
+        <><ContributionTreemap period={periodKey(contribution)} items={contribution.contributions}/><Coverage row={contribution}/></>}
     </section>
     </>}
     <InlineExplanation label="按持仓账面盈亏计算">

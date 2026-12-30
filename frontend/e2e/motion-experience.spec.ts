@@ -1,0 +1,70 @@
+import { test, expect } from "@playwright/test";
+import { seedPortfolio } from "./fixtures/portfolio";
+import { portfolioFixture, rebalancePreviewFixture } from "../tests/fixtures";
+
+test.use({ viewport:{width:1280,height:900},video:{mode:"on",size:{width:1280,height:900}} });
+test.describe("A+ Motion mock preview",()=>{
+  test("records genuine transitions and preserves actual display values",async({page},testInfo)=>{
+    let refreshed=false;
+    await seedPortfolio(page,"balanced",{onRefresh:()=>{refreshed=true}});
+    await page.route("**/api/analytics/portfolio",route=>route.fulfill({json:refreshed?{...portfolioFixture,market_value_cny:"1271864.50",unrealized_pnl:"75234.50"}:portfolioFixture}));
+    const today="2026-12-30";
+    await page.clock.setFixedTime(new Date(today+"T02:00:00Z"));
+    const amount=(id:string,symbol:string,name:string,pnl:string)=>({holding_id:id,symbol,name,pnl});
+    const row=(from:string,to:string,pnl:string,items:any[])=>({date_from:from,date_to:to,coverage_from:from,coverage_to:to,pnl,return_rate:String(Number(pnl)/100000),complete:true,reason:null,contributions:items});
+    const daily=row(today,today,"125.60",[amount("a","510300","沪深300","-85.40"),amount("b","159307","红利低波100","151"),amount("c","VOO","标普500","60")]);
+    const month=row("2026-12-01",today,"339",[amount("a","510300","沪深300","-230"),amount("b","159307","红利低波100","312"),amount("c","VOO","标普500","257")]);
+    const annual=row("2026-01-01",today,"-385.50",[amount("a","510300","沪深300","-800"),amount("b","159307","红利低波100","155"),amount("c","VOO","标普500","259.50")]);
+    const days=Array.from({length:30},(_,i)=>{const d="2026-12-"+String(i+1).padStart(2,"0");return i===29?daily:row(d,d,String(i%2===0?120+i*7:-100+i),[amount("a","510300","沪深300",String(i%2===0?120+i*7:-100+i))]);});
+    await page.route("**/api/performance**",route=>route.fulfill({json:{first_snapshot_date:"2026-01-01",latest_snapshot_date:today,currency:"CNY",methodology:"holding_book_pnl_delta",summary:new URL(route.request().url()).searchParams.has("from_date")?month:annual,days,months:[month],years:[annual]}}));
+    let polls=0;
+    await page.route("**/api/rebalance/preview-jobs",route=>route.fulfill({json:{id:"motion-demo",status:"queued",result:null,error:null}}));
+    await page.route("**/api/rebalance/preview-jobs/motion-demo",route=>{
+      const status=++polls<2?"queued":polls<4?"refreshing":polls<6?"calculating":"succeeded";
+      return route.fulfill({json:{id:"motion-demo",status,result:status==="succeeded"?rebalancePreviewFixture:null,error:null}});
+    });
+    await page.goto("/");
+    const metrics=page.getByRole("region",{name:"组合汇总指标"});
+    await expect(metrics).toContainText("1,268,420.00");
+    await expect(metrics.locator("number-flow-react")).toHaveCount(2);
+    await page.waitForTimeout(650);
+    await page.getByRole("button",{name:"刷新",exact:true}).click();
+    await expect(metrics).toContainText("1,271,864.50");
+    await page.waitForTimeout(600);
+    await page.screenshot({path:testInfo.outputPath("aplus-dashboard.png"),animations:"disabled"});
+    await page.getByRole("button",{name:"隐藏总览金额"}).click();
+    await expect(metrics.locator("number-flow-react")).toHaveCount(0);
+    await expect(metrics).not.toContainText("1,271,864.50");
+    await page.getByRole("button",{name:"显示总览金额"}).click();
+    await page.getByRole("button",{name:"30天",exact:true}).click();
+    await page.waitForTimeout(350);
+    await page.getByRole("link",{name:"收益分析",exact:true}).click();
+    await expect(page.getByRole("group",{name:"标的收益贡献矩形树图"})).toBeVisible();
+    await page.getByRole("button",{name:"收益率",exact:true}).click();
+    await page.waitForTimeout(250);
+    await page.getByRole("button",{name:"金额",exact:true}).click();
+    await page.getByRole("button",{name:/2026-12-30 /}).click();
+    await page.getByRole("region",{name:"标的收益贡献"}).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(450);
+    await page.screenshot({path:testInfo.outputPath("aplus-performance.png"),fullPage:true,animations:"disabled"});
+    await page.getByRole("link",{name:"再平衡",exact:true}).click();
+    await page.getByRole("button",{name:"开始测算"}).click();
+    await expect(page.getByText("正在刷新行情",{exact:true})).toBeVisible({timeout:7000});
+    await expect(page.getByText("正在计算方案",{exact:true})).toBeVisible({timeout:7000});
+    await expect(page.getByText("测算完成",{exact:true})).toBeVisible({timeout:8000});
+    await page.waitForTimeout(450);
+    await page.screenshot({path:testInfo.outputPath("aplus-rebalance.png"),fullPage:true,animations:"disabled"});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  });
+});
+
+test("reduced motion leaves exact numbers visible without animated digits",async({page})=>{
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.setViewportSize({width:390,height:844});
+  await seedPortfolio(page);
+  await page.goto("/");
+  const metrics=page.getByRole("region",{name:"组合汇总指标"});
+  await expect(metrics.getByText("1,268,420.00",{exact:true})).toBeVisible();
+  await expect(metrics.locator("number-flow-react")).toHaveCount(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

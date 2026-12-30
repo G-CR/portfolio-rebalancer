@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { assetColor } from "../../features/analytics/palette";
 import styles from "./CalibrationRail.module.css";
 
@@ -52,7 +53,7 @@ function toleranceDescription(inputTolerance: number, displayedTolerance: number
   return `允许偏离目标正负 ${input} 个百分点`;
 }
 
-function Marker({ kind, value, target, halfRange, valueText }: { kind: MarkerKind; value: number; target: number; halfRange: number; valueText?: string }) {
+function Marker({ kind, value, target, halfRange, valueText, startValue }: { kind: MarkerKind; value: number; target: number; halfRange: number; valueText?: string; startValue?:number }) {
   const side = overflowSide(value, target, halfRange);
   const label = markerLabels[kind];
   const testId = `${kind}-marker`;
@@ -63,7 +64,7 @@ function Marker({ kind, value, target, halfRange, valueText }: { kind: MarkerKin
   return (
     <span
       className={`${styles.marker} ${styles[kind]} ${side ? styles.overflow : ""}`}
-      style={{ left: `${markerPosition(value, target, halfRange)}%` }}
+      style={{ left: markerPosition(value,target,halfRange)+"%", ...(startValue===undefined?{}:{"--marker-start":markerPosition(startValue,target,halfRange)+"%"}) } as CSSProperties}
       data-testid={testId}
       aria-label={overflowLabel}
     >
@@ -116,7 +117,7 @@ export function CalibrationRail({
         />
         <span className={styles.targetLine} aria-hidden="true" />
         <Marker kind="actual" value={actual} target={target} halfRange={halfRange} valueText={actualText} />
-        {planned === undefined ? null : <Marker kind="planned" value={planned} target={target} halfRange={halfRange} valueText={plannedText} />}
+        {planned === undefined ? null : <Marker kind="planned" value={planned} target={target} halfRange={halfRange} valueText={plannedText} startValue={actual} />}
       </div>
 
       {tolerance < 0 ? <p className={styles.toleranceDescription}>{toleranceText}</p> : null}

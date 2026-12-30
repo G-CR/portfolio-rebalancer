@@ -15,3 +15,13 @@
 .analysisTabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#f0f1f3;border:1px solid var(--line);border-radius:12px;padding:4px;width:min(420px,100%);box-sizing:border-box}
 .analysisTabs button{display:flex;justify-content:center;align-items:center;gap:7px;min-height:40px;border:0;border-radius:8px;background:transparent;color:#5c6068;font:inherit;font-size:13px;cursor:pointer}
 .analysisTabs button[aria-pressed=true]{background:#fff;color:#1d1d1f;box-shadow:0 1px 4px #00000012;font-weight:650}
+
+.segmented button,.analysisTabs button { position:relative; isolation:isolate; }
+.segmented button[aria-pressed=true],.analysisTabs button[aria-pressed=true] {background:transparent;box-shadow:none}
+.selectionPill {position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:8px;background:#fff;box-shadow:0 1px 4px #00000012}
+.metricCard:hover {border-color:#b9c9da}
+.metricCard:active {transform:translateY(1px)}
+.day,.periodCell {transition:background-color var(--motion-quick),color var(--motion-quick),outline-color var(--motion-quick)}
+
+
+@media(prefers-reduced-motion:reduce){.metricCard:active{transform:none}.day,.periodCell{transition:none}}

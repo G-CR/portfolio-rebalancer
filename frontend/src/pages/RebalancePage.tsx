@@ -8,6 +8,7 @@ import { useHoldings } from "../features/holdings/api";
 import { useMarketDataRefreshVersion } from "../features/marketData/api";
 import { useRebalanceDefaults, useSaveRebalanceDefaults } from "../features/settings/api";
 import { useLatestRebalancePreviewJob, useRebalancePreview, useRebalancePreviewJob } from "../features/rebalance/api";
+import { PreviewProgress } from "../features/rebalance/PreviewProgress";
 import { ProjectedAllocation } from "../features/rebalance/ProjectedAllocation";
 import { RebalanceInputs, type RebalanceFormState } from "../features/rebalance/RebalanceInputs";
 import { RebalanceSummary } from "../features/rebalance/RebalanceSummary";
@@ -78,10 +79,9 @@ function formFromPreviewPayload(payload: RebalancePreviewPayload): RebalanceForm
   };
 }
 
-function previewJobMessage(status: RebalancePreviewJobStatus | undefined) {
-  if (status === "refreshing") return "正在刷新行情";
-  if (status === "calculating") return "正在计算方案";
-  return "正在排队测算";
+function previewStage(status: RebalancePreviewJobStatus | undefined) {
+  if (status === "refreshing" || status === "calculating") return status;
+  return status==="queued"?"queued" as const:"submitting" as const;
 }
 
 export function RebalancePage() {
@@ -248,7 +248,7 @@ export function RebalancePage() {
           {!submitting && !preview.isPending && !previewJobId && !currentPreview && !preview.error && !previewJobError ? <div className={styles.previewPrompt}>
             <Calculator size={18} aria-hidden="true" /><div><strong>填写本次资金和约束条件后开始测算</strong><span>点击开始测算后，系统会刷新行情。</span></div>
           </div> : null}
-          {(submitting || preview.isPending || previewJobId) && !currentPreview ? <div className={styles.loading} role="status"><RefreshCw size={18} aria-hidden="true" />{previewJobMessage(previewJob.data?.status)}</div> : null}
+          {(submitting || preview.isPending || previewJobId) && !currentPreview ? <PreviewProgress stage={previewStage(previewJob.data?.status ?? (previewJobId ? preview.data?.id===previewJobId ? preview.data.status : latestPreviewJob.data?.id===previewJobId ? latestPreviewJob.data.status : "queued" : undefined))}/> : null}
           {staleError ? <section className={styles.stale} role="alert">
             <AlertTriangle size={20} aria-hidden="true" /><div><h2>部分行情数据已过期</h2><p>使用当前旧值测算前，需要明确确认。重新测算后，结果会保留过期数据标记。</p><label><input type="checkbox" checked={form.acknowledgeStaleData} onChange={(event) => { setForm({ ...form, acknowledgeStaleData: event.target.checked }); setIsDirty(true); }} />我已了解数据时效风险</label></div>
           </section> : null}
@@ -257,6 +257,7 @@ export function RebalancePage() {
           {isDirty && currentPreview ? <p className={styles.dirtyNotice}>参数已修改，请重新测算。</p> : null}
           {assetClasses.isError ? <p className={styles.error} role="alert">资产类别名称载入失败。</p> : null}
           {currentPreview ? <>
+            {!restoredOutdated&&!isDirty&&<PreviewProgress stage="succeeded"/>}
             {currentPreview.data_status === "stale" ? <div className={styles.dataWarning}><AlertTriangle size={16} aria-hidden="true" />本方案使用了已确认的过期行情数据。</div> : null}
             <RebalanceSummary preview={currentPreview} />
             <ProjectedAllocation preview={currentPreview} assetClasses={assetClasses.data ?? []} tolerance={displayedTolerance} />

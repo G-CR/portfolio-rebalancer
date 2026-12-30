@@ -1,0 +1,3 @@
+.value { position: relative; display: inline-block; font: inherit !important; color: inherit !important; font-variant-numeric: tabular-nums; max-width: 100%; }
+.exact { position: absolute !important; width: 1px !important; height: 1px !important; margin: -1px !important; padding: 0 !important; overflow: hidden !important; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.flow { font: inherit; color: inherit; max-width: 100%; --number-flow-char-height: 1em; }

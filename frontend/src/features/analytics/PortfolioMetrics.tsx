@@ -1,4 +1,6 @@
 import { Eye, EyeOff } from "lucide-react";
+import { AnimatedValue } from "../../components/AnimatedValue/AnimatedValue";
+import { SelectionPill } from "../../components/SelectionPill";
 import { useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { PortfolioAnalytics } from "../../api/types";
@@ -57,13 +59,13 @@ export function PortfolioMetrics({ portfolio, hidden, onToggle }: {
         <div className={styles.label}>核心池市值
           <button type="button" onClick={onToggle} aria-label={hidden ? "显示总览金额" : "隐藏总览金额"}><Icon size={18} /></button>
         </div>
-        <strong>¥{hidden ? "••••••" : <span>{formatAmount(portfolio.market_value_cny, 2)}</span>}</strong>
-        <div><span>浮动盈亏</span> <b data-pnl={hidden ? undefined : pnlTone(portfolio.unrealized_pnl)}>{hidden ? "••••" : formatSignedAmount(portfolio.unrealized_pnl)}</b> CNY</div>
+        <strong>¥{hidden ? "••••••" : <AnimatedValue text={formatAmount(portfolio.market_value_cny, 2)}/>}</strong>
+        <div><span>浮动盈亏</span> <b data-pnl={hidden ? undefined : pnlTone(portfolio.unrealized_pnl)}>{hidden ? "••••" : <AnimatedValue text={formatSignedAmount(portfolio.unrealized_pnl)}/>}</b> CNY</div>
         <div>参考成本 {hidden ? "••••" : formatAmount(portfolio.cost_cny, 2)} CNY</div>
       </div>
       {!hidden && <div className={styles.range} role="group" aria-label="市值走势时段">
         {ranges.map(days => <button type="button" key={days} aria-pressed={range === days} onClick={() => setRange(days)}>
-          {days === "all" ? "全部" : days + "天"}
+          {range===days&&<SelectionPill id="overview-range" className={styles.selectionPill}/>}<span>{days === "all" ? "全部" : days + "天"}</span>
         </button>)}
       </div>}
     </div>

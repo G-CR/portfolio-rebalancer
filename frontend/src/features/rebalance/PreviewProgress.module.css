@@ -1,0 +1,15 @@
+.panel { padding: 18px 20px; border-bottom: 1px solid var(--color-rule); background: var(--color-surface); display:grid; gap:14px; }
+.caption { display:flex; align-items:center; gap:8px; color:var(--color-ink); font-size:13px; }
+.caption svg { color:var(--color-actual); flex:none; }
+.steps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); margin:0; padding:0; list-style:none; }
+.steps li { position:relative; display:grid; justify-items:center; gap:6px; font-size:12px; text-align:center; color:var(--color-muted); }
+.steps li:not(:last-child)::after { content:""; position:absolute; top:12px; left:calc(50% + 14px); width:calc(100% - 28px); height:1px; background:var(--color-rule); }
+.steps li[data-state="done"]::after { background:var(--color-planned); }
+.dot { display:grid; place-items:center; width:25px; height:25px; border-radius:50%; border:1px solid var(--color-rule); color:var(--color-muted); background:var(--color-ground); }
+.steps li[data-state="current"] { font-weight:650; color:var(--color-actual); }
+.steps li[data-state="current"] .dot { color:var(--color-actual); background:#eaf3ff; border-color:#a9cff3; }
+.steps li[data-state="done"] .dot,.steps li[data-state="current"]:last-child .dot { color:var(--color-planned); background:#e8f6f0; border-color:#a7d9c5; }
+.spinner { animation:spin 1s linear infinite; }
+@keyframes spin { to {transform:rotate(360deg)} }
+@media(prefers-reduced-motion:reduce) {.spinner{animation:none}}
+@media(max-width:760px){.panel{padding:14px 10px}.steps li{font-size:11px}}

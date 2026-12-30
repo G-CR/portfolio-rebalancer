@@ -20,3 +20,7 @@
   .range button { flex: 1; padding-inline: 2px; min-height: 38px; }
   .plot { height: 156px; }
 }
+
+.range button { position:relative; isolation:isolate; }
+.range button[aria-pressed=true] { background:transparent; box-shadow:none; }
+.selectionPill { position:absolute; inset:0; z-index:-1; border-radius:9px; background:#fff; box-shadow:var(--panel-shadow); pointer-events:none; }

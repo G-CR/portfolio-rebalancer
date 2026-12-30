@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { decimalSign, formatSignedAmount } from "../analytics/format";
 import type { Contribution } from "./api";
 import { layoutContributions } from "./contributionLayout";
@@ -9,10 +10,12 @@ function amount(item:Contribution) { return formatSignedAmount(item.pnl,2); }
 function shareText(share:number) { return share>0 && share<0.001 ? "<0.1%" : (share*100).toFixed(1)+"%"; }
 function tone(item:Contribution) { return decimalSign(item.pnl)>0?styles.gain:decimalSign(item.pnl)<0?styles.loss:styles.flat; }
 
-export function ContributionTreemap({items}:{items:Contribution[]}) {
+export function ContributionTreemap({items,period=""}:{items:Contribution[];period?:string}) {
+  const reduced=useReducedMotion();
   const frame=useRef<HTMLDivElement>(null);
   const [size,setSize]=useState({width:360,height:260});
-  const [selected,setSelected]=useState<string|null>(null);
+  const [selection,setSelection]=useState<{period:string;id:string}|null>(null);
+  const selected=selection?.period===period?selection.id:null;
   const hasTiles=items.some(item=>Number.isFinite(Number(item.pnl))&&Math.abs(Number(item.pnl))>0);
   useEffect(()=>{
     const node=frame.current;
@@ -36,16 +39,16 @@ export function ContributionTreemap({items}:{items:Contribution[]}) {
       {tiles.map(t=>{
         const item=t.item,full=t.w>=104&&t.h>=100,showAmount=t.w>=92&&t.h>=54,showSymbol=t.w>=43&&t.h>=24;
         const description=label(item)+" "+item.symbol+" "+amount(item)+" 元，占比 "+shareText(t.share);
-        return <button type="button" key={item.holding_id} data-holding={item.holding_id}
+        return <motion.button type="button" layout={!reduced} initial={false} transition={{duration:reduced?0:.22,ease:[.22,1,.36,1]}} key={item.holding_id} data-holding={item.holding_id}
           aria-label={description} title={description} aria-pressed={selected===item.holding_id}
           className={styles.tile+" "+tone(item)+(full?" "+styles.full:showSymbol?" "+styles.compact:"")}
           style={{left:(t.x/size.width*100)+"%",top:(t.y/size.height*100)+"%",width:(t.w/size.width*100)+"%",height:(t.h/size.height*100)+"%"}}
-          onClick={()=>setSelected(prev=>prev===item.holding_id?null:item.holding_id)}>
+          onClick={()=>setSelection(selected===item.holding_id?null:{period,id:item.holding_id})}>
           {full&&<span className={styles.name}>{label(item)}</span>}
           {showSymbol&&<small className={styles.symbol}>{item.symbol}</small>}
           {showAmount&&<strong className={styles.amount}>{amount(item)}</strong>}
           {full&&<span className={styles.share}>{shareText(t.share)}</span>}
-        </button>;
+        </motion.button>;
       })}
     </div>:<div className={styles.empty}>{items.length?"本区间无非零盈亏贡献":"本区间无标的贡献"}</div>}
     {chosen&&<div className={styles.selection} role="status">

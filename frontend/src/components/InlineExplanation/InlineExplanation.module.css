@@ -55,3 +55,7 @@
 @media (pointer: coarse) {
   .help > .trigger { width: 44px; min-height: 44px; flex-basis: 44px; cursor: pointer; }
 }
+
+.help > .content:not([hidden]) { animation:help-reveal 150ms var(--motion-ease) both; }
+@keyframes help-reveal {from{opacity:0;transform:translateY(3px)} to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.help > .content:not([hidden]){animation:none}}
