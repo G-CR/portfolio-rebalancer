@@ -34,8 +34,11 @@ async def get_market_data(
 @router.post("/market-data/refresh", response_model=MarketDataCollectionResponse)
 async def post_market_data_refresh(
     session: AsyncSession = Depends(get_session),
+    automatic: bool = False,
 ) -> MarketDataCollectionResponse:
-    return await _run_write(session, lambda: refresh_all_required_data(session))
+    return await _run_write(
+        session, lambda: refresh_all_required_data(session, automatic=automatic)
+    )
 
 
 @router.post("/market-data/{raw_key:path}/override", response_model=MarketDataStatusResponse)

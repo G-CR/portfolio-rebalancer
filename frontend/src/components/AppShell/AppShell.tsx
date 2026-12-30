@@ -7,6 +7,7 @@ import { APP_ROUTES } from "../../app/navigation";
 import type { MarketDataStatus } from "../../api/types";
 import { formatDataTime } from "../../features/analytics/format";
 import { useMarketData, useRefreshMarketData } from "../../features/marketData/api";
+import { useVisibleMarketRefresh } from "../../features/marketData/useVisibleMarketRefresh";
 import { SelectionPill } from "../SelectionPill";
 import { ThemeControl } from "../../features/theme/ThemeControl";
 import styles from "./AppShell.module.css";
@@ -75,6 +76,7 @@ export function AppShell() {
   const restoreMenuFocus = useRef(true);
   const marketData = useMarketData();
   const refreshMarketData = useRefreshMarketData();
+  const autoRefreshing = useVisibleMarketRefresh(location.pathname, auth.busy);
   const [refreshFailed, setRefreshFailed] = useState(false);
   const route = currentRoute(location.pathname);
   const modalNavigationOpen = isMobileNavigation && navigationOpen;
@@ -245,7 +247,7 @@ export function AppShell() {
             type="button"
             aria-label={refreshMarketData.isPending ? "正在刷新" : "刷新"}
             title="刷新市场数据"
-            disabled={refreshMarketData.isPending}
+            disabled={refreshMarketData.isPending || autoRefreshing}
             onClick={() => void refresh()}
           >
             <RefreshCw size={16} aria-hidden="true" />

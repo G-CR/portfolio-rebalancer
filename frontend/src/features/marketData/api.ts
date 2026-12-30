@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 import { apiRequest, jsonBody } from "../../api/client";
 import { portfolioAnalyticsKey, performanceQueryRoot } from "../../api/queryKeys";
@@ -25,23 +25,24 @@ export function useMarketDataRefreshVersion() {
   });
 }
 
+export function applyMarketDataRefresh(queryClient: QueryClient, data: MarketDataCollection, manual: boolean) {
+  queryClient.setQueryData(marketDataQueryKey, data);
+  if (manual) {
+    queryClient.setQueryData<number>(marketDataRefreshVersionKey, (current = 0) => current + 1);
+    void queryClient.invalidateQueries({ queryKey: snapshotsQueryRoot });
+  }
+  if (!data.items.some(item => item.effective_value === null)) {
+    void queryClient.invalidateQueries({ queryKey: portfolioAnalyticsKey });
+  }
+  void queryClient.invalidateQueries({ queryKey: holdingsQueryRoot });
+  void queryClient.invalidateQueries({ queryKey: performanceQueryRoot });
+}
+
 export function useRefreshMarketData() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => apiRequest<MarketDataCollection>("/api/market-data/refresh", { method: "POST" }),
-    onSuccess: (data) => {
-      queryClient.setQueryData(marketDataQueryKey, data);
-      queryClient.setQueryData<number>(marketDataRefreshVersionKey, (current = 0) => current + 1);
-      const hasIncompleteRequiredData = data.items.some(
-        (item) => item.effective_value === null,
-      );
-      if (!hasIncompleteRequiredData) {
-        void queryClient.invalidateQueries({ queryKey: portfolioAnalyticsKey });
-      }
-      void queryClient.invalidateQueries({ queryKey: holdingsQueryRoot });
-      void queryClient.invalidateQueries({ queryKey: snapshotsQueryRoot });
-      void queryClient.invalidateQueries({ queryKey: performanceQueryRoot });
-    },
+    onSuccess: (data) => applyMarketDataRefresh(queryClient, data, true),
   });
 }
 

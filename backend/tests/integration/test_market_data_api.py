@@ -1,10 +1,11 @@
+import asyncio
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 
-from app.db.models import Holding, MarketData, MarketDataOverride
+from app.db.models import Holding, MarketData, MarketDataOverride, RebalancePreviewJob, Snapshot
 from app.providers.base import MarketQuote
 from app.services import market_data as market_data_service
 
@@ -775,3 +776,70 @@ async def test_override_rejects_value_outside_numeric_storage_bounds(
         "field": "value",
     }
     assert list(await db_session.scalars(select(MarketDataOverride))) == []
+
+
+async def test_automatic_refresh_shares_cooldown_and_manual_refresh_bypasses_it(
+    api_client, db_session, monkeypatch,
+) -> None:
+    asset_class_id = (await api_client.get("/api/asset-classes")).json()[0]["id"]
+    await api_client.post(
+        "/api/holdings",
+        json=_holding_payload(asset_class_id, symbol="SPY", account_name="Broker"),
+    )
+    registry = _FakeRegistry()
+    monkeypatch.setattr(market_data_service, "get_provider_registry", lambda: registry)
+    path = "/api/market-data/refresh?automatic=true"
+    first = await api_client.post(path)
+    assert first.status_code == 200
+    assert len(registry.price_calls) == 1
+    second = await api_client.post(path)
+    assert second.status_code == 200
+    assert second.json() == first.json()
+    assert len(registry.price_calls) == 1
+    assert len(registry.fx_calls) == 1
+    manual = await api_client.post("/api/market-data/refresh")
+    assert manual.status_code == 200
+    assert len(registry.price_calls) == 2
+    await db_session.execute(update(MarketData).values(fetched_at=datetime.now(UTC)-timedelta(seconds=61)))
+    await db_session.commit()
+    third = await api_client.post(path)
+    assert third.status_code == 200
+    assert len(registry.price_calls) == 3
+    assert await db_session.scalar(select(func.count()).select_from(Snapshot)) == 0
+
+
+async def test_automatic_refresh_skips_when_another_market_refresh_owns_lock(
+    api_client, db_session, monkeypatch,
+) -> None:
+    asset_class_id = (await api_client.get("/api/asset-classes")).json()[0]["id"]
+    await api_client.post(
+        "/api/holdings",
+        json=_holding_payload(asset_class_id, symbol="SPY", account_name="Broker"),
+    )
+    registry = _FakeRegistry()
+    monkeypatch.setattr(market_data_service, "get_provider_registry", lambda: registry)
+    await market_data_service._acquire_transaction_lock(db_session, "market-data-refresh-all")
+    try:
+        response = await asyncio.wait_for(api_client.post("/api/market-data/refresh?automatic=true"), timeout=3)
+        assert response.status_code == 200
+        assert registry.price_calls == []
+    finally:
+        await db_session.rollback()
+
+
+async def test_automatic_refresh_pauses_for_active_rebalance_job(
+    api_client, db_session, monkeypatch,
+) -> None:
+    asset_class_id = (await api_client.get("/api/asset-classes")).json()[0]["id"]
+    await api_client.post(
+        "/api/holdings",
+        json=_holding_payload(asset_class_id, symbol="SPY", account_name="Broker"),
+    )
+    registry = _FakeRegistry()
+    monkeypatch.setattr(market_data_service, "get_provider_registry", lambda: registry)
+    db_session.add(RebalancePreviewJob(request_token="auto-refresh-test", status="calculating", payload={}))
+    await db_session.commit()
+    response = await api_client.post("/api/market-data/refresh?automatic=true")
+    assert response.status_code == 200
+    assert registry.price_calls == []
+    assert registry.fx_calls == []

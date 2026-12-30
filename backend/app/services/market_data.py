@@ -1,17 +1,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 import logging
 
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.decimal import fits_numeric_28_12
 from app.core.market import normalize_currency_code, normalize_market_code
-from app.db.models import AssetClass, Holding, MarketData, MarketDataOverride, Setting
+from app.db.models import AssetClass, Holding, MarketData, MarketDataOverride, RebalancePreviewJob, Setting
 from app.providers.akshare import AkshareProvider
 from app.providers.alpha_vantage import AlphaVantageProvider
 from app.providers.base import (
@@ -261,8 +261,31 @@ async def list_market_data(session: AsyncSession) -> MarketDataCollectionRespons
     )
 
 
-async def refresh_all_required_data(session: AsyncSession) -> MarketDataCollectionResponse:
-    await _acquire_transaction_lock(session, "market-data-refresh-all")
+async def refresh_all_required_data(
+    session: AsyncSession, *, automatic: bool = False
+) -> MarketDataCollectionResponse:
+    if automatic:
+        # Same PostgreSQL transaction lock used by manual refresh, worker and
+        # previews. Automatic visitors must never queue competing provider calls.
+        acquired = await session.scalar(
+            text("SELECT pg_try_advisory_xact_lock(hashtextextended(:lock_key, 0))"),
+            {"lock_key": "market-data-refresh-all"},
+        )
+        if not acquired:
+            return await list_market_data(session)
+        active_preview = await session.scalar(
+            select(RebalancePreviewJob.id)
+            .where(RebalancePreviewJob.status.in_(("queued", "refreshing", "calculating")))
+            .limit(1)
+        )
+        if active_preview is not None:
+            return await list_market_data(session)
+        latest_attempt = await session.scalar(select(func.max(MarketData.fetched_at)))
+        if latest_attempt is not None and datetime.now(UTC) - latest_attempt < timedelta(seconds=60):
+            # Failed attempts also count toward cooldown; don't hammer an unhealthy provider.
+            return await list_market_data(session)
+    else:
+        await _acquire_transaction_lock(session, "market-data-refresh-all")
     required = await _collect_required_market_data_items(session)
     required_items = required.items
     registry = get_provider_registry()
