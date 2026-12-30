@@ -131,6 +131,17 @@ export function PerformancePage() {
     grain==="年收益" ? report?.years ?? [] : cumulativeStage ? currentRow ? [currentRow] : [] : report ? [report.summary] : [];
   const labelFor=(row:PerformancePeriod)=>cumulativeStage?"全部累计收益":periodLabel(row,grain);
   const byDate=new Map((report?.days??[]).map(row=>[row.date_from,row]));
+
+  // Compare only the dates actually rendered in this calendar month and range.
+  // Zero is a sign boundary, never a candidate for either extreme.
+  const inCalendarRange=(day:string)=>day.startsWith(month)&&day<=today&&
+    (!range.from||day>=range.from)&&(!range.to||day<=range.to);
+  const eligibleValues=(report?.days??[]).filter(row=>inCalendarRange(row.date_from)&&
+    row.reason!=="market_closed"&&metricValue(row,metric)!=null)
+    .map(row=>Number(metricValue(row,metric))).filter(Number.isFinite);
+  const largestGain=Math.max(0,...eligibleValues);
+  const largestLoss=Math.min(0,...eligibleValues);
+
   const selectedRow=selected ? rows.find(row=>periodKey(row)===selected) : undefined;
   const contribution=selectedRow ?? summaryRow;
   const currentContribution=!!currentRow&&contribution===currentRow;
@@ -211,12 +222,15 @@ export function PerformancePage() {
         {view==="calendar"&&grain==="日收益"&&<div className={styles.calendar} aria-label="日收益日历">
           {daysOfWeek.map(day=><span key={day} className={styles.weekday}>{day}</span>)}
           {calendarDates(month).map(day=>{
-            const row=byDate.get(day), outside=day.slice(0,7)!==month, isFuture=day>today;
-            const withinRange=(!range.from||day>=range.from)&&(!range.to||day<=range.to);
-            const value=metricValue(row,metric);
-            if(outside||isFuture||!withinRange) return <div key={day} className={styles.inactiveCell}><span>{Number(day.slice(-2))}</span></div>;
-            return <button type="button" key={day} aria-label={day+" "+display(row,metric)+(row?.reason?" "+reason(row):value==null?" "+reason(row):"")}
-              aria-pressed={!!row&&selected===periodKey(row)} className={styles.day+" "+tone(value)}
+            const row=byDate.get(day), value=metricValue(row,metric);
+            if(!inCalendarRange(day)) return <div key={day} className={styles.inactiveCell}><span>{Number(day.slice(-2))}</span></div>;
+            const num=Number(value);
+            const extreme=value!=null&&row?.reason!=="market_closed"&&Number.isFinite(num)
+              ? num>0&&num===largestGain?"gain":num<0&&num===largestLoss?"loss":undefined
+              : undefined;
+            const extremeLabel=extreme==="gain"?" 区间最大盈利":extreme==="loss"?" 区间最大亏损":"";
+            return <button type="button" key={day} aria-label={day+" "+display(row,metric)+(row?.reason?" "+reason(row):value==null?" "+reason(row):"")+extremeLabel}
+              aria-pressed={!!row&&selected===periodKey(row)} data-extreme={extreme} className={styles.day+" "+tone(value)}
               onClick={()=>setSelected(row?periodKey(row):null)}><span>{day===today?"今":Number(day.slice(-2))}</span><strong>{display(row,metric,true)}</strong>
               {row&&!row.complete&&value!=null&&<small>{row.reason==="initial_baseline"?"初始":row.reason==="snapshot_gap"?"跨日":row.reason==="non_trading_adjustment"?"调整":"估值"}</small>}</button>;
           })}</div>}

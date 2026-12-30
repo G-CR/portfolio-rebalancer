@@ -199,3 +199,61 @@ test.describe("touch help",()=>{
     await expect(text).toBeHidden();
   });
 });
+
+test("calendar highlights only the real positive and negative extremes of the visible range", async ({page}) => {
+  await page.clock.install({time:new Date("2026-12-29T07:00:00Z")});
+  await seedPortfolio(page);
+  const makeDay=(date:string,pnl:string|null,rate:string|null,reason:string|null=null)=>({
+    ...rows[0],date_from:date,date_to:date,pnl,return_rate:rate,reason,complete:reason===null
+  });
+  const mixed=[
+    makeDay("2026-11-30","9000","0.9"),
+    makeDay("2026-12-01","100","0.003"),
+    makeDay("2026-12-02","320","0.001"),
+    makeDay("2026-12-03","-300","-0.001"),
+    makeDay("2026-12-04","-80","-0.007"),
+    makeDay("2026-12-05",null,null,"market_closed"),
+    makeDay("2026-12-07","0","0"),
+    makeDay("2026-12-08",null,null,"snapshot_missing"),
+    makeDay("2026-12-30","10000","1")
+  ];
+  let days=mixed;
+  await page.route("**/api/performance**",route=>route.fulfill({json:{...report,days}}));
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/performance");
+  const cell=(date:string)=>page.getByRole("button",{name:new RegExp(date+" ")});
+  const gain=page.locator('[data-extreme="gain"]');
+  const loss=page.locator('[data-extreme="loss"]');
+  await expect(cell("2026-12-02")).toHaveAttribute("data-extreme","gain");
+  await expect(cell("2026-12-03")).toHaveAttribute("data-extreme","loss");
+  await expect(gain).toHaveCSS("background-color","rgb(169, 29, 53)");
+  await expect(loss).toHaveCSS("background-color","rgb(7, 90, 62)");
+  await expect(gain).toHaveCSS("color","rgb(255, 255, 255)");
+  await expect(gain).toHaveCount(1);
+  await expect(loss).toHaveCount(1);
+  await expect(cell("2026-12-05")).not.toHaveAttribute("data-extreme");
+  await expect(cell("2026-12-07")).not.toHaveAttribute("data-extreme");
+  await expect(cell("2026-12-08")).not.toHaveAttribute("data-extreme");
+  await page.getByRole("button",{name:"收益率",exact:true}).click();
+  await expect(cell("2026-12-01")).toHaveAttribute("data-extreme","gain");
+  await expect(cell("2026-12-04")).toHaveAttribute("data-extreme","loss");
+  await page.getByRole("button",{name:"金额",exact:true}).click();
+  await page.getByRole("button",{name:"当日",exact:true}).click();
+  await expect(gain).toHaveCount(0);
+  await expect(loss).toHaveCount(0);
+  days=mixed.filter(d=>d.pnl===null||Number(d.pnl)<=0);
+  await page.reload();
+  await expect(cell("2026-12-03")).toHaveAttribute("data-extreme","loss");
+  await expect(gain).toHaveCount(0);
+  await expect(loss).toHaveCount(1);
+  days=mixed.filter(d=>d.pnl===null||Number(d.pnl)>=0);
+  await page.reload();
+  await expect(cell("2026-12-02")).toHaveAttribute("data-extreme","gain");
+  await expect(loss).toHaveCount(0);
+  await expect(gain).toHaveCount(1);
+  days=mixed.filter(d=>d.pnl===null||Number(d.pnl)===0);
+  await page.reload();
+  await expect(cell("2026-12-07")).toContainText("0");
+  await expect(gain).toHaveCount(0);
+  await expect(loss).toHaveCount(0);
+});

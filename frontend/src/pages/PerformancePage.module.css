@@ -50,3 +50,7 @@
  .analysisTabs button{min-height:40px}
  .segmented button{padding-inline:7px}
 }
+
+/* Signed extrema remain distinct from ordinary positive and negative days in both themes. */
+.day[data-extreme="gain"] {background:#a91d35;color:#fff}
+.day[data-extreme="loss"] {background:#075a3e;color:#fff}
