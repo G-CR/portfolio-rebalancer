@@ -1,4 +1,13 @@
 from datetime import UTC, date, datetime
+from contextlib import asynccontextmanager
+from unittest.mock import AsyncMock
+from types import SimpleNamespace
+
+from app.domain.book_performance import BookPoint, BookPosition, build_book_report
+from app.schemas.performance import PeriodPerformanceResponse, PerformanceResponse
+from app.services import email_digest
+from decimal import Decimal
+import pytest
 
 from app.schemas.analytics import (
     AssetClassAnalyticsResponse,
@@ -410,3 +419,98 @@ def test_digest_public_link_uses_configured_http_url(monkeypatch) -> None:
     html = build_digest_html(analytics=_analytics(), rebalance=None, local_date=date(2026, 8, 3))
     assert 'href="https://portfolio.example/path?x=1&amp;y=2"' in html
     assert "打开组合校准台" in html
+
+def _day(*, gap=False, quality=None):
+    d = date(2026, 12, 30)
+    opening = date(2026, 12, 27) if gap else date(2026, 12, 29)
+    before = BookPoint(opening, (
+        BookPosition("a", "510300", "沪深300", Decimal("-100"), Decimal("1000")),
+        BookPosition("b", "VOO", "标普500", Decimal("30"), Decimal("2000")),
+        BookPosition("sold", "OLD", "<旧标的>", Decimal("-5"), Decimal("200")),
+    ))
+    current = BookPoint(d, (
+        BookPosition("a", "510300", "沪深300", Decimal("-112.25"), Decimal("1000")),
+        BookPosition("b", "VOO", "标普500", Decimal("50.50"), Decimal("2000")),
+    ), quality=quality)
+    return build_book_report([before, current], opening, d, d, require_end=True)
+
+
+def test_daily_contributions_precede_rebalance_and_reconcile():
+    report = _day()
+    row = PeriodPerformanceResponse.model_validate(report.days[0])
+    html = build_digest_html(
+        analytics=_analytics(), rebalance=None, local_date=date(2026, 12, 30),
+        daily_pnl=row,
+    )
+    section = html[html.index("昨日盈亏"):html.index("本次再平衡建议")]
+    assert "标的" in section and "盈亏 ¥" in section
+    assert "<b>510300</b>" in section and "-12.25" in section
+    assert "<b>VOO</b>" in section and "+20.50" in section
+    assert "&lt;旧标的&gt;" in section and "+5.00" in section
+    assert "<旧标的>" not in section
+    assert "合计" in section and "+13.25" in section
+    assert "#b64435" in section and "#2e7458" in section
+    assert "2026-12-30" in section
+    assert section.index("VOO") < section.index("510300")
+
+
+def test_daily_contributions_mark_gap_and_estimated_data():
+    gap = PeriodPerformanceResponse.model_validate(_day(gap=True).days[0])
+    stale = PeriodPerformanceResponse.model_validate(_day(quality="snapshot_stale").days[0])
+    for day, label in [(gap, "跨日变化"), (stale, "过期行情")]:
+        html = build_digest_html(analytics=_analytics(), rebalance=None,
+            local_date=date(2026, 12, 30), daily_pnl=day)
+        section = html[html.index("昨日盈亏"):html.index("本次再平衡建议")]
+        assert label in section and "+13.25" in section
+        if label == "跨日变化":
+            assert "2026-12-28" in section and "2026-12-30" in section
+
+
+def test_daily_contributions_missing_are_not_zero():
+    d = date(2026, 12, 30)
+    row = PeriodPerformanceResponse(
+        date_from=d, date_to=d, coverage_from=None, coverage_to=None, pnl=None,
+        return_rate=None, complete=False, reason="snapshot_missing", contributions=[],
+    )
+    for day in [None, row]:
+        html = build_digest_html(analytics=_analytics(), rebalance=None, local_date=d, daily_pnl=day)
+        section = html[html.index("昨日盈亏"):html.index("本次再平衡建议")]
+        assert "—" in section and "数据" in section
+        assert "+0.00" not in section
+
+
+@pytest.mark.asyncio
+async def test_digest_uses_current_refresh_day_from_shared_performance(monkeypatch):
+    d = date(2026, 12, 30)
+    report = PerformanceResponse.from_report(_day(), date(2026, 12, 29), d)
+    @asynccontextmanager
+    async def savepoint():
+        yield
+    session = SimpleNamespace(begin_nested=savepoint)
+    performance = AsyncMock(return_value=report)
+    send = AsyncMock()
+    monkeypatch.setattr(email_digest, "get_performance", performance)
+    monkeypatch.setattr(email_digest, "get_portfolio_analytics", AsyncMock(return_value=_analytics()))
+    monkeypatch.setattr(email_digest, "preview_rebalance_with_defaults", AsyncMock(return_value=None))
+    monkeypatch.setattr(email_digest, "send_email", send)
+    assert await email_digest._run_digest(session, object(), d) == "sent"
+    performance.assert_awaited_once_with(session, from_date=d, to_date=d)
+    assert "+13.25" in send.await_args.kwargs["html"]
+
+
+@pytest.mark.asyncio
+async def test_digest_still_sends_when_optional_performance_fails(monkeypatch):
+    d = date(2026, 12, 30)
+    @asynccontextmanager
+    async def savepoint():
+        yield
+    session = SimpleNamespace(begin_nested=savepoint)
+    send = AsyncMock()
+    monkeypatch.setattr(email_digest, "get_performance", AsyncMock(side_effect=RuntimeError("test")))
+    monkeypatch.setattr(email_digest, "get_portfolio_analytics", AsyncMock(return_value=_analytics()))
+    monkeypatch.setattr(email_digest, "preview_rebalance_with_defaults", AsyncMock(return_value=None))
+    monkeypatch.setattr(email_digest, "send_email", send)
+    assert await email_digest._run_digest(session, object(), d) == "sent"
+    html = send.await_args.kwargs["html"]
+    assert "昨日盈亏" in html and "本次再平衡建议" in html
+    assert "数据暂不可用" in html

@@ -12,12 +12,14 @@ from app.core.config import get_settings
 from app.db.session import SessionFactory
 from app.schemas.analytics import PortfolioAnalyticsResponse
 from app.schemas.email_settings import EmailDigestTriggerResult
+from app.schemas.performance import PeriodPerformanceResponse
 from app.schemas.rebalance import RebalancePreviewResponse
 from app.services.analytics import get_portfolio_analytics
 from app.services.email_sender import send_email
 from app.services.email_settings import load_email_config
 from app.services.errors import ServiceError
 from app.services.market_data import refresh_all_required_data
+from app.services.performance import get_performance
 from app.services.rebalancing import preview_rebalance_with_defaults
 from app.services.snapshots import create_daily_snapshot_if_complete
 
@@ -120,11 +122,51 @@ def _holding_identity(symbol: str, name: str | None) -> str:
     return label
 
 
+def _daily_pnl_html(day: PeriodPerformanceResponse | None, local_date: date) -> str:
+    """Morning digest includes the just-refreshed day, not yesterday's older snapshot."""
+    caption = (
+        '<p style="margin:0 0 12px;font-size:12px;color:#728076;line-height:1.6;">'
+        f'对应收益日历 {_esc(local_date.isoformat())} · 本次刷新后人民币账面盈亏变化</p>'
+    )
+    if day is None or day.pnl is None:
+        return caption + '<p style="margin:0;font-size:14px;color:#728076;">— 数据暂不可用</p>'
+
+    quality_labels = {
+        "initial_baseline": "首日零基准（非单日市场涨跌）",
+        "snapshot_gap": "跨日变化（非单日）",
+        "snapshot_stale": "包含过期行情估值",
+        "snapshot_manual": "包含手动估值",
+        "partial_coverage": "仅显示有效覆盖区间",
+        "return_denominator_invalid": "收益率基数不可用",
+    }
+    coverage = ""
+    if day.coverage_from and day.coverage_to and day.coverage_from != day.coverage_to:
+        coverage = f'{day.coverage_from.isoformat()} 至 {day.coverage_to.isoformat()}'
+    quality = quality_labels.get(day.reason, "数据待核验" if not day.complete else "")
+    status = " · ".join(item for item in (coverage, quality) if item)
+    if status:
+        caption += f'<p style="margin:0 0 12px;font-size:12px;color:#926d19;">{_esc(status)}</p>'
+
+    rows = [
+        [
+            _holding_identity(item.symbol, item.name),
+            f'<span style="font-weight:600;color:{_pnl_color(item.pnl)};">{_signed_money(item.pnl)}</span>',
+        ]
+        for item in day.contributions
+    ]
+    rows.append([
+        "<b>合计</b>",
+        f'<b style="color:{_pnl_color(day.pnl)};">{_signed_money(day.pnl)}</b>',
+    ])
+    return caption + _digest_table(["标的", "盈亏 ¥"], rows)
+
+
 def build_digest_html(
     *,
     analytics: PortfolioAnalyticsResponse,
     rebalance: RebalancePreviewResponse | None,
     local_date: date,
+    daily_pnl: PeriodPerformanceResponse | None = None,
 ) -> str:
     warning = ""
     if analytics.has_stale_data:
@@ -264,6 +306,7 @@ def build_digest_html(
     <p style="margin:8px 0 0;font-size:12px;color:#728076;">{_esc(local_date.isoformat())} · 行情截至 {_esc(_data_time(analytics.as_of))}</p>{warning}
   </td></tr>
   {summary}
+  {_digest_section("昨日盈亏", _daily_pnl_html(daily_pnl, local_date))}
   {_digest_section("本次再平衡建议", rebalance_html)}
   {_digest_section("资产配置", "".join(allocation))}
   {_digest_section("持仓盈亏", holdings_html)}
@@ -336,6 +379,19 @@ async def _run_digest(session: AsyncSession, config, local_date: date) -> str:
         rebalance = await preview_rebalance_with_defaults(session)
     except ServiceError:
         rebalance = None
+    daily_pnl: PeriodPerformanceResponse | None = None
+    try:
+        # Scheduled and manual digests both refresh before sending. The current
+        # calendar day is the same valuation used by the daily performance view.
+        # Isolate the optional read so a failure does not suppress the old digest.
+        async with session.begin_nested():
+            performance = await get_performance(session, from_date=local_date, to_date=local_date)
+            daily_pnl = next(
+                (day for day in performance.days if day.date_from == day.date_to == local_date),
+                None,
+            )
+    except Exception:
+        logger.exception("Unable to load daily book P&L for email digest")
     await send_email(
         config,
         subject=f"投资组合日报 {local_date.isoformat()}",
@@ -343,6 +399,7 @@ async def _run_digest(session: AsyncSession, config, local_date: date) -> str:
             analytics=analytics,
             rebalance=rebalance,
             local_date=local_date,
+            daily_pnl=daily_pnl,
         ),
     )
     return "sent"
