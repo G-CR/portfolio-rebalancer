@@ -125,7 +125,11 @@ describe("AppShell", () => {
     await user.tab({ shift: true });
     expect(closeButton).toHaveFocus();
     await user.tab({ shift: true });
+    expect(screen.getByRole("combobox", { name: "外观主题" })).toHaveFocus();
+    await user.tab({ shift: true });
     expect(lastRoute).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("combobox", { name: "外观主题" })).toHaveFocus();
     await user.tab();
     expect(closeButton).toHaveFocus();
     await user.tab();

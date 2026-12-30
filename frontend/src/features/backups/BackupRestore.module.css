@@ -7,12 +7,12 @@
 .heading p { margin-top: 2px; color: var(--color-muted); font-size: 11px; }
 .actions, .drawerActions, .rowActions { display: flex; align-items: center; gap: var(--space-2); }
 .primaryButton, .secondaryButton, .dangerButton, .safetyToggle, .rowActions button, .error button { display: inline-flex; min-height: 36px; align-items: center; justify-content: center; gap: var(--space-2); padding: 0 var(--space-3); border: 1px solid var(--color-rule); border-radius: var(--radius); background: var(--color-surface); color: var(--color-ink); font: inherit; cursor: pointer; transition: border-color 180ms ease-out, background-color 180ms ease-out, color 180ms ease-out; }
-.primaryButton { border-color: var(--color-actual); background: var(--color-actual); color: #fff; }
+.primaryButton { border-color: var(--color-actual); background: var(--theme-action-bg,var(--color-actual)); color: #fff; }
 .secondaryButton { border-color: var(--color-actual); color: var(--color-actual); }
-.dangerButton { border-color: var(--color-fx); background: var(--color-fx); color: #fff; }
-.primaryButton:hover:not(:disabled) { background: color-mix(in srgb, var(--color-actual) 88%, black); }
-.secondaryButton:hover:not(:disabled), .safetyToggle:hover:not(:disabled), .rowActions button:hover:not(:disabled), .error button:hover:not(:disabled) { border-color: var(--color-actual); background: color-mix(in srgb, var(--color-actual) 7%, var(--color-surface)); }
-.dangerButton:hover:not(:disabled) { background: color-mix(in srgb, var(--color-fx) 88%, black); }
+.dangerButton { border-color: var(--color-fx); background: var(--theme-danger-bg,var(--color-fx)); color: #fff; }
+.primaryButton:hover:not(:disabled) { background: color-mix(in srgb, var(--theme-action-bg,var(--color-actual)) 88%, black); }
+.secondaryButton:hover:not(:disabled), .safetyToggle:hover:not(:disabled), .rowActions button:hover:not(:disabled), .error button:hover:not(:disabled) { border-color: var(--color-actual); background: color-mix(in srgb, var(--theme-action-bg,var(--color-actual)) 7%, var(--color-surface)); }
+.dangerButton:hover:not(:disabled) { background: color-mix(in srgb, var(--theme-danger-bg,var(--color-fx)) 88%, black); }
 .primaryButton:focus-visible, .secondaryButton:focus-visible, .dangerButton:focus-visible, .safetyToggle:focus-visible, .rowActions button:focus-visible, .error button:focus-visible, .confirmField input:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
 .primaryButton:disabled, .secondaryButton:disabled, .dangerButton:disabled, .safetyToggle:disabled, .rowActions button:disabled { cursor: not-allowed; opacity: .5; }
 .permanentWarning { display: flex; max-width: 75ch; align-items: flex-start; gap: var(--space-2); margin: 0; padding: 0 var(--space-7) var(--space-3); color: color-mix(in srgb, var(--color-target) 78%, var(--color-ink)); font-size: 11px; line-height: 1.55; text-wrap: pretty; }
@@ -26,7 +26,7 @@
 .stages li[data-state="done"] { color: var(--color-planned); }
 .stages li[data-state="done"] i { border-color: var(--color-planned); background: var(--color-planned); }
 .stages li[data-state="current"] { color: var(--color-ink); font-weight: 650; }
-.stages li[data-state="current"] i { border-color: var(--color-actual); background: var(--color-actual); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-actual) 18%, transparent); }
+.stages li[data-state="current"] i { border-color: var(--color-actual); background: var(--theme-action-bg,var(--color-actual)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-actual) 18%, transparent); }
 .error { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); color: var(--color-fx); font-size: 11px; }
 .error button { min-height: 30px; flex: 0 0 auto; color: var(--color-fx); }
 .safetyToggle { min-height: 34px; margin: 0 var(--space-7) var(--space-3); border-color: transparent; background: transparent; color: var(--color-muted); }
@@ -85,3 +85,6 @@
   .previewMeta { grid-template-columns: 1fr; }
   .drawerActions { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
 }
+
+:root[data-theme="dark"] .primaryButton:hover:not(:disabled) { background: #286bc2; }
+:root[data-theme="dark"] .dangerButton:hover:not(:disabled) { background: #87353d; }

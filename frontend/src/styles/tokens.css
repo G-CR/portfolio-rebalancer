@@ -58,3 +58,77 @@
 @media(prefers-reduced-transparency:reduce){
   :root{--glass-material:#f3f6fb;--glass-panel:#fff;--glass-hero:#f7faff;--glass-lens:#fff;--glass-recess:#e9eef4}
 }
+
+/* Dark appearance is a material palette, not a color inversion. */
+:root { color-scheme: light; }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ground: #111725;
+  --color-surface: #222c3b;
+  --color-ink: #f0f4fb;
+  --color-muted: #b5c2d5;
+  --color-rule: #46566e;
+  --color-subtle: #303d51;
+  --color-actual: #86c1ff;
+  --color-fx: #ffa59c;
+  --color-target: #f4cf89;
+  --color-planned: #81dcbb;
+  --color-warning: #ffcc91;
+  --color-gain: #ff9ca5;
+  --color-loss: #85dfb9;
+  --focus-ring: 0 0 0 3px rgb(134 193 255 / 28%);
+  --glass-canvas: radial-gradient(ellipse at 8% 5%, #283c57 0%, transparent 51%),
+    radial-gradient(ellipse at 95% 10%, #302e4a 0%, transparent 48%),
+    radial-gradient(ellipse at 45% 100%, #223a50 0%, transparent 54%),
+    linear-gradient(145deg,#111725 0%,#161f2e 100%);
+  --glass-material: linear-gradient(145deg,rgba(41,55,75,.71),rgba(25,34,51,.45) 48%,rgba(31,45,64,.61));
+  --glass-panel: linear-gradient(145deg,rgba(44,56,76,.90),rgba(28,38,54,.78) 80%,rgba(31,43,61,.84));
+  --glass-hero: radial-gradient(ellipse at 92% 0%,rgba(52,90,140,.28),transparent 58%),
+    radial-gradient(ellipse at 0% 100%,rgba(54,76,113,.29),transparent 60%),
+    linear-gradient(155deg,rgba(47,61,81,.93),rgba(29,39,56,.81) 47%,rgba(35,48,66,.78));
+  --glass-lens: linear-gradient(170deg,rgba(73,91,115,.86),rgba(47,63,86,.72) 48%,rgba(39,55,77,.80));
+  --glass-rim: 1px solid rgba(158,184,225,.30);
+  --glass-elevation: 0 1px 1px #a3c4ff25 inset,0 -1px 2px #07101d44 inset,0 0 0 1px #617ca442,0 14px 34px #070b145a,0 3px 7px #070b1428;
+  --glass-floating: 0 1px 1px #b0cafb30 inset,0 -1px 2px #07101d55 inset,0 0 0 1px #8ca2c238,0 12px 36px #070b1477,0 2px 6px #070b143f;
+  --glass-control: 0 1px 0 #b0cafb25 inset,0 -1px 2px #07101d45 inset,0 3px 9px #070b1440;
+  --glass-recess: linear-gradient(142deg,#111b2b8c,#243248b3);
+  --glass-primary: linear-gradient(170deg,#286bc2,#175394);
+  --theme-ink: var(--color-ink);
+  --theme-muted: var(--color-muted);
+  --theme-actual: var(--color-actual);
+  --theme-target: var(--color-target);
+  --theme-fx: var(--color-fx);
+  --theme-planned: var(--color-planned);
+  --theme-muted-disabled: #929fb3;
+  --theme-canvas: var(--color-ground);
+  --theme-surface: var(--color-surface);
+  --theme-solid-panel: #263448;
+  --theme-soft-surface: #2b384b;
+  --theme-control-bg: #202c3f;
+  --theme-overlay-surface: #50678333;
+  --theme-soft-border: #46566e;
+  --theme-glass-border: #7f9bc04a;
+  --theme-hover-border: #87a8d2;
+  --theme-blue-bg: #273e5b;
+  --theme-blue-border: #577ea9;
+  --theme-gain-bg: #482e3a;
+  --theme-loss-bg: #203f3b;
+  --theme-loss-border: #487b69;
+  --theme-warn-bg: #493b2c;
+  --theme-rail-neutral: #8fa4bf;
+  --theme-input-gradient-a: #26384eaf;
+  --theme-input-gradient-b: #202c41d9;
+  --theme-glint: #92acd249;
+  --theme-glint-soft: #92acd226;
+  --theme-skeleton: #41516b;
+  --theme-action-bg: #2162af;
+  --theme-danger-bg: #983e45;
+  --theme-inverse-bg: #32435b;
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-theme="dark"] {
+    --glass-material:#263448; --glass-panel:#222c3b; --glass-hero:#293a50;
+    --glass-lens:#354962; --glass-recess:#192538;
+  }
+}
+:root[data-theme="dark"] { --theme-chart: #78b7ff; }

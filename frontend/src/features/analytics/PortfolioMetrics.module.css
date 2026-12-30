@@ -8,10 +8,10 @@
 .head b { font-size: 18px; margin-left: 6px; }
 .range { display: flex; gap: 2px; border-radius: 12px; background: var(--color-subtle); padding: 3px; }
 .range button { min-height: 32px; padding-inline: 14px; font-size: 13px; }
-.range button[aria-pressed=true] { background: white; box-shadow: var(--panel-shadow); color: var(--color-ink); font-weight: 600; }
+.range button[aria-pressed=true] { background: var(--theme-surface,white); box-shadow: var(--panel-shadow); color: var(--color-ink); font-weight: 600; }
 .plot { height: 190px; margin: 10px 0 16px; }
 .plot small { display: block; text-align: right; font-size: 11px; }
-.tip { color: var(--color-ink); background: white; padding: 8px 12px; border-radius: 10px; box-shadow: var(--panel-shadow); }
+.tip { color: var(--color-ink); background: var(--theme-surface,white); padding: 8px 12px; border-radius: 10px; box-shadow: var(--panel-shadow); }
 .hero p { padding-top: 14px; border-top: 1px solid var(--color-rule); margin-bottom: 0; }
 .hero p button { color: var(--color-actual); }
 @media(max-width: 760px) {
@@ -23,19 +23,19 @@
 
 .range button { position:relative; isolation:isolate; }
 .range button[aria-pressed=true] { background:transparent; box-shadow:none; }
-.selectionPill { position:absolute; inset:0; z-index:-1; border-radius:9px; background:#fff; box-shadow:var(--panel-shadow); pointer-events:none; }
+.selectionPill { position:absolute; inset:0; z-index:-1; border-radius:9px; background:var(--theme-surface,#fff); box-shadow:var(--panel-shadow); pointer-events:none; }
 
 .hero.hero {background:var(--glass-hero);border:var(--glass-rim);box-shadow:var(--glass-elevation);padding:28px 30px 23px}
 .head {gap:17px}
-.label {font-size:14px;color:#4d617a;letter-spacing:.01em}
+.label {font-size:14px;color:var(--theme-muted,#4d617a);letter-spacing:.01em}
 .label button {width:34px;min-height:34px;border-radius:50%;background:var(--glass-lens);box-shadow:var(--glass-control);margin-left:5px}
 .head strong {font-size:clamp(34px,4.3vw,54px);letter-spacing:-.035em;margin:9px 0 12px;font-weight:680;line-height:1.08}
 .head b {font-size:19px}
-.range {background:var(--glass-recess);padding:5px;border:1px solid #b8cae16b;border-radius:100px;box-shadow:0 1px 4px #233c5a0f inset}
+.range {background:var(--glass-recess);padding:5px;border:1px solid var(--theme-glass-border,#b8cae16b);border-radius:100px;box-shadow:0 1px 4px #233c5a0f inset}
 .range button {border-radius:100px;min-height:32px}
 .selectionPill {background:var(--glass-lens);border:var(--glass-rim);border-radius:100px;box-shadow:var(--glass-control)}
 .plot {height:214px;margin-top:24px}
-.tip {background:#fffefa;border:var(--glass-rim);box-shadow:var(--glass-floating);border-radius:14px}
+.tip {background:var(--theme-solid-panel,#fffefa);border:var(--glass-rim);box-shadow:var(--glass-floating);border-radius:14px}
 @media(max-width:760px) {
  .hero.hero{padding:19px 17px 16px}
  .head strong{font-size:clamp(28px,8.5vw,39px);margin:8px 0 10px}
@@ -44,4 +44,4 @@
  .range button {min-height:38px}
  .plot {height:175px;margin-top:17px}
 }
-@media(prefers-reduced-transparency:reduce){.hero.hero{background:#f7faff}.range{background:#edf1f6}}
+@media(prefers-reduced-transparency:reduce){.hero.hero{background:var(--theme-solid-panel,#f7faff)}.range{background:var(--theme-soft-surface,#edf1f6)}}

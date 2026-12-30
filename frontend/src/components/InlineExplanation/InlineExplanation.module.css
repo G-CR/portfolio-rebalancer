@@ -60,4 +60,4 @@
 @keyframes help-reveal {from{opacity:0;transform:translateY(3px)} to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.help > .content:not([hidden]){animation:none}}
 
-.help > .content{background:linear-gradient(145deg,#fffffffa,#f0f6fffa);border:var(--glass-rim);box-shadow:var(--glass-floating);border-radius:16px}
+.help > .content{background:linear-gradient(145deg,var(--theme-control-bg,#fffffffa),var(--theme-control-bg,#f0f6fffa));border:var(--glass-rim);box-shadow:var(--glass-floating);border-radius:16px}

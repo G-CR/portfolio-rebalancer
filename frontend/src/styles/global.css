@@ -243,7 +243,7 @@ button {
 
 .route-workspace__secondary {
   border-left: 1px solid var(--color-rule);
-  background: rgb(238 242 238 / 46%);
+  background: var(--theme-soft-surface,rgb(238 242 238 / 46%));
 }
 
 .route-workspace__label {
@@ -318,24 +318,24 @@ body { font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; 
 [data-pnl="loss"] { color: var(--color-loss); }
 
 body {
-  background-color:#e9eff6;
+  background-color:var(--theme-canvas,#e9eff6);
   background-image:var(--glass-canvas);
   background-size:100% 100vh;
   background-repeat:no-repeat;
   background-attachment:fixed;
 }
-html { background:#e9eff6; scroll-padding-top:calc(var(--topbar-height) + 36px); }
-.form-field__control :is(input,select,textarea) { background:#ffffffeb; box-shadow:0 1px 3px #233c5a0b inset; }
+html { background:var(--theme-canvas,#e9eff6); scroll-padding-top:calc(var(--topbar-height) + 36px); }
+.form-field__control :is(input,select,textarea) { background:var(--theme-control-bg,#ffffffeb); box-shadow:0 1px 3px #233c5a0b inset; }
 .work-drawer {
   inset:12px 12px 12px auto;
   border:var(--glass-rim);
   border-radius:26px;
-  background:#f6f9fd;
+  background:var(--theme-solid-panel,#f6f9fd);
   box-shadow:var(--glass-floating);
   overflow:hidden;
 }
 .work-drawer__header,.work-drawer__footer { background:var(--glass-panel); }
-.work-drawer__body { background:#ffffffc2; }
+.work-drawer__body { background:var(--theme-control-bg,#ffffffc2); }
 .work-drawer__close { background:var(--glass-lens); border:var(--glass-rim); border-radius:50%; box-shadow:var(--glass-control); }
 @supports (backdrop-filter:blur(24px)) or (-webkit-backdrop-filter:blur(24px)) {
   .work-drawer { background:var(--glass-material); backdrop-filter:saturate(125%) blur(18px); -webkit-backdrop-filter:saturate(125%) blur(18px); }
@@ -347,6 +347,11 @@ html { background:#e9eff6; scroll-padding-top:calc(var(--topbar-height) + 36px);
   .work-drawer { inset:8px; width:auto; border-radius:22px; }
 }
 @media(prefers-reduced-transparency:reduce) {
-  body { background:#edf1f5; }
-  .work-drawer,.route-workspace { background:#fff; backdrop-filter:none; -webkit-backdrop-filter:none; }
+  body { background:var(--theme-canvas,#edf1f5); }
+  .work-drawer,.route-workspace { background:var(--theme-surface,#fff); backdrop-filter:none; -webkit-backdrop-filter:none; }
 }
+
+:root[data-theme="dark"] .work-drawer-backdrop { background: #050b1699; }
+:root[data-theme="dark"] button:enabled:hover { filter: brightness(1.08); }
+:root[data-theme="dark"] input::placeholder,
+:root[data-theme="dark"] textarea::placeholder { color: #a7b5c9; opacity: 1; }

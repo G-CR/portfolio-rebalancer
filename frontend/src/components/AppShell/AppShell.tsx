@@ -8,6 +8,7 @@ import type { MarketDataStatus } from "../../api/types";
 import { formatDataTime } from "../../features/analytics/format";
 import { useMarketData, useRefreshMarketData } from "../../features/marketData/api";
 import { SelectionPill } from "../SelectionPill";
+import { ThemeControl } from "../../features/theme/ThemeControl";
 import styles from "./AppShell.module.css";
 
 const MOBILE_NAVIGATION_QUERY = "(max-width: 760px)";
@@ -198,6 +199,7 @@ export function AppShell() {
             </NavLink>
           ))}
         </nav>
+        <div className={styles.sidebarAppearance}><ThemeControl compact /></div>
         <div className={styles.systemStatus}>
           <span className={styles.statusDot} aria-hidden="true" />
           <span className={styles.statusCopy}>

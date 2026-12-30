@@ -2,6 +2,7 @@ import { ChartPie, LockKeyhole, ShieldCheck } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type PropsWithChildren } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { apiRequest, ApiError, jsonBody } from "../../api/client";
+import { ThemeControl } from "../theme/ThemeControl";
 import styles from "./AuthGate.module.css";
 
 type SessionStatus = { enabled: boolean; authenticated: boolean; expires_at?: number | null; public_origin?: string };
@@ -74,7 +75,7 @@ function CredentialsForm({ status, stepUp, onSuccess, onCancel, onExpired, notic
         {!stepUp&&<small className={styles.hint}>默认登录有效期 7 天。仅在自己的设备上勾选记住设备。</small>}
       </form>
     </section>
-    <footer className={styles.footer}><ShieldCheck size={15} aria-hidden="true"/>私人资产空间 · 安全会话</footer>
+    <footer className={styles.footer}><ThemeControl /><ShieldCheck size={15} aria-hidden="true"/>私人资产空间 · 安全会话</footer>
   </main>;
 }
 
@@ -133,7 +134,7 @@ function PasswordChangeForm({ status, onSuccess, onCancel, onExpired }: {
         <button className={styles.linkButton} type="button" disabled={pending} onClick={onCancel}>取消，返回工作台</button>
       </form>
     </section>
-    <footer className={styles.footer}><ShieldCheck size={15} aria-hidden="true"/>私有资产空间 · 安全会话</footer>
+    <footer className={styles.footer}><ThemeControl /><ShieldCheck size={15} aria-hidden="true"/>私有资产空间 · 安全会话</footer>
   </main>;
 }
 

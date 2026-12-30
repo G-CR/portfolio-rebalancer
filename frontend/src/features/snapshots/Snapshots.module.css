@@ -5,9 +5,9 @@
 .header h2 { margin-top: 2px; font-size: 18px; }
 .header span { display: block; margin-top: var(--space-2); color: var(--color-muted); }
 .primaryButton, .secondaryButton { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 36px; padding: 0 var(--space-3); border: 1px solid var(--color-actual); border-radius: 2px; cursor: pointer; }
-.primaryButton { background: var(--color-actual); color: white; }
+.primaryButton { background: var(--theme-action-bg,var(--color-actual)); color: white; }
 .secondaryButton { background: var(--color-surface); color: var(--color-actual); }
-.filters { display: grid; grid-template-columns: minmax(260px, auto) minmax(140px, 190px) minmax(140px, 190px); align-items: end; gap: var(--space-4); padding: var(--space-4) var(--space-7); border-bottom: 1px solid var(--color-rule); background: rgb(238 242 238 / 42%); }
+.filters { display: grid; grid-template-columns: minmax(260px, auto) minmax(140px, 190px) minmax(140px, 190px); align-items: end; gap: var(--space-4); padding: var(--space-4) var(--space-7); border-bottom: 1px solid var(--color-rule); background: var(--theme-soft-surface,rgb(238 242 238 / 42%)); }
 .filterGroup { display: grid; gap: var(--space-1); }
 .filterGroup > span, .filterGroup label { color: var(--color-muted); font-size: 10px; }
 .filterGroup select { min-height: 36px; padding: 0 var(--space-3); border: 1px solid var(--color-rule); border-radius: 2px; background: var(--color-surface); }

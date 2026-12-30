@@ -1,6 +1,6 @@
-.decision { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-5); padding: var(--space-5) var(--space-7); border-bottom: 1px solid var(--color-rule); border-radius: 20px 20px 0 0; background: white; }
-.decision[data-status="rebalance"] { background: rgb(201 74 58 / 6%); }
-.decision[data-status="contribute"] { background: rgb(47 93 168 / 6%); }
+.decision { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-5); padding: var(--space-5) var(--space-7); border-bottom: 1px solid var(--color-rule); border-radius: 20px 20px 0 0; background: var(--theme-surface,white); }
+.decision[data-status="rebalance"] { background: var(--theme-gain-bg,rgb(201 74 58 / 6%)); }
+.decision[data-status="contribute"] { background: var(--theme-blue-bg,rgb(47 93 168 / 6%)); }
 .decisionCopy p, .decisionCopy h2, .decisionCopy span { margin: 0; }
 .decisionCopy p, .sectionHeading p { color: var(--color-muted); font-family: var(--font-data); font-size: 12px; }
 .decisionCopy h2 { margin-top: 2px; font-size: 18px; }
@@ -9,7 +9,7 @@
 .decisionFacts div { display: grid; gap: 2px; }
 .decisionFacts dt { color: var(--color-muted); font-size: 10px; }
 .decisionFacts dd { margin: 0; font-family: var(--font-data); font-size: 13px; }
-.decisionAction { display: inline-flex; min-height: 36px; align-items: center; gap: var(--space-2); padding: 0 var(--space-3); border: 1px solid var(--color-actual); border-radius: 24px; background: var(--color-actual); color: white; text-decoration: none; white-space: nowrap; }
+.decisionAction { display: inline-flex; min-height: 36px; align-items: center; gap: var(--space-2); padding: 0 var(--space-3); border: 1px solid var(--color-actual); border-radius: 24px; background: var(--theme-action-bg,var(--color-actual)); color: white; text-decoration: none; white-space: nowrap; }
 .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border-bottom: 1px solid var(--color-rule); }
 .metrics div { position: relative; min-width: 0; padding: var(--space-4) var(--space-5); border-right: 1px solid var(--color-rule); }
 .metrics div:last-child { border-right: 0; }

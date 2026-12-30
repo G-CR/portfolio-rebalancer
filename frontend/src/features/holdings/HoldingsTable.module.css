@@ -11,7 +11,7 @@
 .marketValueCol, .pnlCol { width: 96px; }
 .actionsCol { width: 88px; }
 .table th.numericHeader { text-align: right; }
-.table tr[data-archived="true"] { color: var(--color-muted); background: rgb(24 34 29 / 3%); }
+.table tr[data-archived="true"] { color: var(--color-muted); background: var(--theme-soft-surface,rgb(24 34 29 / 3%)); }
 .symbol, .stack { display: grid; gap: 2px; min-width: 0; }
 .symbolHeading { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: var(--space-1); }
 .symbol strong { font-family: var(--font-data); font-size: 13px; }
@@ -30,7 +30,7 @@
 .mobileDetailRow[hidden] { display: none; }
 .mobileDetailRow:not([hidden]) { display: table-row; }
 .mobileDetailCell { height: auto !important; padding: 0 !important; }
-.detailSurface { padding: var(--space-3) var(--space-2); border-bottom: 1px solid var(--color-rule); background: rgb(238 242 238 / 48%); }
+.detailSurface { padding: var(--space-3) var(--space-2); border-bottom: 1px solid var(--color-rule); background: var(--theme-soft-surface,rgb(238 242 238 / 48%)); }
 .detailGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; border-top: 1px solid var(--color-rule); }
 .detailGrid > div { min-width: 0; padding: var(--space-2); border-bottom: 1px solid var(--color-rule); }
 .detailGrid > div:nth-child(odd) { border-right: 1px solid var(--color-rule); }
@@ -47,7 +47,7 @@
 .actions { display: flex; justify-content: flex-end; gap: var(--space-1); }
 @media (min-width: 760px) {
   .table th.desktopActionsColumn, .table td.desktopActionsColumn { position: sticky; right: 0; z-index: 2; background: var(--color-surface); box-shadow: -1px 0 var(--color-rule); }
-  .table tr[data-archived="true"] td.desktopActionsColumn { background: linear-gradient(rgb(24 34 29 / 3%), rgb(24 34 29 / 3%)), var(--color-surface); }
+  .table tr[data-archived="true"] td.desktopActionsColumn { background: linear-gradient(var(--theme-soft-surface,rgb(24 34 29 / 3%)), var(--theme-soft-surface,rgb(24 34 29 / 3%))), var(--color-surface); }
 }
 .iconButton { display: inline-grid; width: 32px; min-height: 32px; place-items: center; padding: 0; border: 1px solid var(--color-rule); border-radius: 2px; background: var(--color-surface); cursor: pointer; }
 .addButton { border-color: var(--color-actual); color: var(--color-actual); }

@@ -28,8 +28,8 @@ function MarketHistory({ range }: { range: SnapshotRange }) {
       <AreaChart data={points} margin={{ top: 10, right: 22, bottom: 0, left: 22 }}>
         <defs>
           <linearGradient id="marketFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#3478f6" stopOpacity={0.22} />
-            <stop offset="100%" stopColor="#3478f6" stopOpacity={0.01} />
+            <stop offset="0%" stopColor="var(--theme-chart,#3478f6)" stopOpacity={0.22} />
+            <stop offset="100%" stopColor="var(--theme-chart,#3478f6)" stopOpacity={0.01} />
           </linearGradient>
         </defs>
         <CartesianGrid vertical={false} stroke="var(--color-rule)" strokeDasharray="4 5" />
@@ -41,7 +41,7 @@ function MarketHistory({ range }: { range: SnapshotRange }) {
           const point = payload?.[0]?.payload;
           return active && point ? <div className={styles.tip}>{point.date} · ¥{formatAmount(point.amount, 2)}</div> : null;
         }} />
-        <Area dataKey="value" type="linear" stroke="#3478f6" strokeWidth={2.4} fill="url(#marketFill)" isAnimationActive={false} />
+        <Area dataKey="value" type="linear" stroke="var(--theme-chart,#3478f6)" strokeWidth={2.4} fill="url(#marketFill)" isAnimationActive={false} />
       </AreaChart>
     </ResponsiveContainer>
     <small>{points[0].date} – {points[points.length - 1].date} · 市值变化包含资金进出</small>
