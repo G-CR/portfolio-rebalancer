@@ -7,6 +7,7 @@ import { APP_ROUTES } from "../../app/navigation";
 import type { MarketDataStatus } from "../../api/types";
 import { formatDataTime } from "../../features/analytics/format";
 import { useMarketData, useRefreshMarketData } from "../../features/marketData/api";
+import { SelectionPill } from "../SelectionPill";
 import styles from "./AppShell.module.css";
 
 const MOBILE_NAVIGATION_QUERY = "(max-width: 760px)";
@@ -189,8 +190,11 @@ export function AppShell() {
               }
               onClick={() => closeNavigation()}
             >
-              <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
-              <span>{label}</span>
+              {({isActive})=><>
+                {isActive&&<SelectionPill id="glass-nav-lens" className={styles.navLens}/>}
+                <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
+                <span>{label}</span>
+              </>}
             </NavLink>
           ))}
         </nav>

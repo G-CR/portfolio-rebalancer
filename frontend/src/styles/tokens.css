@@ -30,3 +30,27 @@
 }
 
 :root { --motion-ease:cubic-bezier(.22,1,.36,1); --motion-quick:150ms var(--motion-ease); --motion-standard:220ms var(--motion-ease); }
+
+/* A+ Liquid Glass: the data palette stays intact; material and elevation are separate. */
+:root {
+  --sidebar-width: 220px;
+  --topbar-height: 64px;
+  --glass-canvas: radial-gradient(ellipse at 9% 2%, #c9dbea 0%, transparent 47%),
+    radial-gradient(ellipse at 93% 6%, #e1dff0 0%, transparent 44%),
+    radial-gradient(ellipse at 48% 100%, #cbddeb 0%, transparent 52%),
+    linear-gradient(145deg,#f2f5f8 0%,#e5ebf2 100%);
+  --glass-material: linear-gradient(145deg,rgba(255,255,255,.77),rgba(244,248,253,.39) 48%,rgba(239,245,252,.68));
+  --glass-panel: linear-gradient(145deg,rgba(255,255,255,.96),rgba(248,251,255,.86) 80%,rgba(242,247,253,.91));
+  --glass-hero: radial-gradient(ellipse at 92% 0%,rgba(178,208,244,.57),transparent 58%),
+    radial-gradient(ellipse at 0% 100%,rgba(203,221,244,.49),transparent 60%),
+    linear-gradient(155deg,#ffffffec 0%,#f3f8ffec 47%,#e6effcea 100%);
+  --glass-lens: linear-gradient(170deg,#fffffffa 0%,#f9fcffdf 48%,#eaf2fce0 100%);
+  --glass-rim: 1px solid rgba(255,255,255,.96);
+  --glass-elevation: 0 1px 1px #fff inset,0 -1px 2px #e0e8f4 inset,0 0 0 1px #b8c9dc58,0 14px 34px #233c5a18,0 3px 7px #2543670c;
+  --glass-floating: 0 1px 1px #fff inset,0 -1px 2px #c4d4e57a inset,0 0 0 1px #b8c9dc77,0 12px 36px #304c7130,0 2px 6px #41587513;
+  --glass-control: 0 1px 0 #fff inset,0 -1px 2px #b9cce340 inset,0 3px 9px #3f577b1b;
+  --glass-recess: linear-gradient(142deg,#b9c7dc3d,#e6ecf380) ;
+  --glass-primary: linear-gradient(170deg,#086bd0,#0054ac);
+  --panel-shadow: var(--glass-elevation);
+  --radius: 13px;
+}

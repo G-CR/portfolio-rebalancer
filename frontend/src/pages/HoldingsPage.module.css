@@ -37,3 +37,9 @@
   .search input { font-size: 16px; }
   .headerActions { display: flex; flex-wrap: wrap; }
 }
+
+.page {background:var(--glass-panel);border:var(--glass-rim);border-radius:25px;box-shadow:var(--glass-elevation)}
+.addButton {background:var(--glass-primary);border:1px solid #0755aa;border-radius:100px;box-shadow:inset 0 1px 0 #ffffff40,0 3px 9px #005bbb24}
+.filter,.search label {background:var(--glass-recess);border-radius:100px}
+.search input {background:transparent}
+@media(max-width:760px){.page{border-radius:22px}}

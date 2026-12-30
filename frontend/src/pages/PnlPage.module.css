@@ -60,3 +60,9 @@
   .table td:first-child,.table th:first-child{position:sticky;left:0;z-index:1;background:var(--color-surface)}
   .pnlValue{flex-wrap:wrap;gap:3px}
 }
+
+.page {background:var(--glass-panel);border:var(--glass-rim);border-radius:25px;box-shadow:var(--glass-elevation)}
+.segmented {background:var(--glass-recess);border-radius:100px;padding:4px}
+.segmented button{border-radius:100px}
+.segmented button[aria-pressed=true]{background:var(--glass-lens);box-shadow:var(--glass-control)}
+@media(max-width:760px){.page{border-radius:22px}}

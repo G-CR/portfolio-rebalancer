@@ -375,3 +375,86 @@
 .commandButton:active:not(:disabled) { transform:scale(.97); }
 .commandButton { transition:transform var(--motion-quick),background-color var(--motion-quick),border-color var(--motion-quick); }
 @media(prefers-reduced-motion:reduce) { .commandButton:active:not(:disabled){transform:none} }
+
+/* Floating glass chrome: visually distinct but never applied to financial text. */
+.sidebar {
+  inset:12px auto 12px 12px;
+  width:calc(var(--sidebar-width) - 18px);
+  border:var(--glass-rim);
+  border-radius:27px;
+  background:#edf3fa;
+  box-shadow:var(--glass-floating);
+  backdrop-filter:none;
+}
+.topbar {
+  inset:12px 20px auto calc(var(--sidebar-width) + 20px);
+  border:var(--glass-rim);
+  border-radius:24px;
+  padding-inline:20px;
+  background:#f4f8fd;
+  box-shadow:var(--glass-floating);
+  backdrop-filter:none;
+}
+@supports (backdrop-filter:blur(24px)) or (-webkit-backdrop-filter:blur(24px)) {
+  .sidebar,.topbar {
+    background:var(--glass-material);
+    backdrop-filter:saturate(145%) blur(24px);
+    -webkit-backdrop-filter:saturate(145%) blur(24px);
+  }
+}
+.brand {height:76px;padding-inline:17px;gap:10px;border-bottom-color:#a6b8d024!important}
+.brandMark {width:34px;height:34px;flex-basis:34px;padding:6px;color:#1269b4;background:var(--glass-lens);border:var(--glass-rim);border-radius:12px;box-shadow:var(--glass-control)}
+.brandText {letter-spacing:-.02em;font-size:16px}
+.navigation {gap:5px;padding:15px 10px}
+.navigationLink {position:relative;isolation:isolate;min-height:46px;border-radius:17px;padding-inline:15px;gap:12px;color:#273447}
+.navigationLink:hover {background:#ffffff69}
+.navigationLinkActive,.navigationLinkActive:hover {background:transparent;box-shadow:none;color:#004f9c}
+.navigationLink .navLens {display:block;position:absolute;inset:1px;z-index:-1;border-radius:16px;background:var(--glass-lens);border:var(--glass-rim);box-shadow:0 1px 0 #fff inset,0 -1px 2px #8eaddb54 inset,0 3px 13px #375b8133;pointer-events:none}
+.navigationLinkActive svg {color:#0066cc}
+.sidebar .systemStatus {border-color:#a6b8d024;margin: auto 10px 12px;padding:14px 8px}
+.titleGroup>div {min-width:0}
+.context {font-size:11px;color:#52647a}
+.titleGroup h1 {font-size:22px;letter-spacing:-.025em}
+.commandButton,.menuButton,.mobileCloseButton {
+  border:var(--glass-rim);
+  background:var(--glass-lens);
+  box-shadow:var(--glass-control);
+  border-radius:100px;
+}
+.commandButton:hover:not(:disabled),.menuButton:hover,.mobileCloseButton:hover {background:linear-gradient(170deg,#fff,#e7f1fd)}
+.dataTime small:not(:empty){border-radius:100px}
+.main { padding:calc(var(--topbar-height) + 32px) 20px 24px; }
+.refreshAlert {background:#fff;border-radius:16px;box-shadow:var(--glass-floating)}
+@media(min-width:761px) and (max-width:1100px) {
+  .sidebar{width:60px;border-radius:24px}
+  .brand{padding:0}
+  .navigation{padding:14px 5px}
+  .navigationLink{padding:0}
+  .sidebar .systemStatus{margin: auto 4px 12px;padding:14px 0}
+  .topbar{left:84px}
+  .main{margin-left:64px}
+}
+@media(max-width:760px) {
+  .sidebar{inset:8px auto 8px 8px;width:min(288px,calc(100vw - 16px));border-radius:24px;transform:translateX(calc(-100% - 16px))}
+  .sidebar[data-open=true]{transform:translateX(0)}
+  .topbar{inset:8px 8px auto;height:58px;padding-inline:8px;border-radius:22px;gap:4px}
+  .titleGroup{gap:6px;flex:1 1 auto;min-width:0}
+  .titleGroup h1{max-width:100%;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .topbarCommands{flex:0 0 auto;gap:4px}
+  .dataTime{font-size:11px;white-space:nowrap}
+  .dataTime small:not(:empty){padding:4px 6px;font-size:11px}
+  .commandButton,.menuButton{width:36px;min-height:38px;height:38px}
+  .main{margin-left:0;padding:80px 10px 16px}
+  .refreshAlert{right:0;max-width:calc(100vw - 16px)}
+  .backdrop{background:rgb(33 47 67 / 29%);backdrop-filter:blur(2px)}
+}
+@media(max-width:350px){
+  .topbar{padding-inline:6px;gap:3px}
+  .topbarCommands{gap:3px}
+  .titleGroup{gap:4px}
+  .commandButton,.menuButton{width:32px;height:36px;min-height:36px}
+}
+@media(prefers-reduced-transparency:reduce) {
+  .sidebar,.topbar{background:#f3f6fb;backdrop-filter:none;-webkit-backdrop-filter:none}
+  .navigationLink .navLens{background:#fff}
+}

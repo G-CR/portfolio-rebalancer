@@ -13,3 +13,6 @@
 @keyframes spin { to {transform:rotate(360deg)} }
 @media(prefers-reduced-motion:reduce) {.spinner{animation:none}}
 @media(max-width:760px){.panel{padding:14px 10px}.steps li{font-size:11px}}
+
+.panel {background:linear-gradient(155deg,#f9fcff,#eaf2fce5);border-bottom:1px solid #cedbed}
+.dot {background:var(--glass-lens);border:var(--glass-rim);box-shadow:var(--glass-control)}

@@ -55,3 +55,6 @@
 .error { margin: var(--space-4) 0 0; padding: var(--space-3); border: 1px solid var(--color-fx); color: var(--color-fx); background: rgb(201 74 58 / 6%); }
 @media (max-width: 1100px) { .providerRow { grid-template-columns: minmax(150px, 1fr) 88px minmax(180px, 1fr); } .providerRow [data-provider-cell="actions"] { grid-column: 2 / 4; } .enabled, .providerActions { align-self: center; } .generalGrid { grid-template-columns: repeat(2, minmax(180px, 1fr)); } }
 @media (max-width: 760px) { .pageHeader { min-height: auto; align-items: stretch; flex-direction: column; padding: var(--space-4); } .statusSection, .settings { padding: var(--space-4); } .providerRow, .generalGrid { grid-template-columns: 1fr; align-items: stretch; } .providerRow [data-provider-cell="actions"] { grid-column: auto; } .providerActions { display: grid; grid-template-columns: 1fr 1fr; } .generalSettings > button { width: 100%; } .drawerFooter { display: grid; grid-template-columns: 1fr 1.4fr; } }
+
+.page {background:var(--glass-panel);border:var(--glass-rim);border-radius:25px;box-shadow:var(--glass-elevation)}
+@media(max-width:760px){.page{border-radius:22px}}

@@ -25,3 +25,28 @@
 
 
 @media(prefers-reduced-motion:reduce){.metricCard:active{transform:none}.day,.periodCell{transition:none}}
+
+.page {--paper:var(--glass-panel);--line:#d1dceb;gap:20px}
+.heading h2 {letter-spacing:-.035em;font-size:clamp(27px,3vw,38px)}
+.metricCard {background:var(--glass-panel);border:var(--glass-rim);border-radius:24px;box-shadow:var(--glass-elevation);padding:19px;gap:9px}
+.metricCard strong {font-size:clamp(17px,2.3vw,30px);letter-spacing:-.03em}
+.metricCard:hover {border-color:#fff;box-shadow:var(--glass-floating)}
+.panel {background:var(--glass-panel);border:var(--glass-rim);border-radius:26px;box-shadow:var(--glass-elevation);padding:20px}
+.analysisTabs,.segmented{background:var(--glass-recess);border:1px solid #bac9dc75;border-radius:100px;box-shadow:0 1px 4px #233c5a12 inset;padding:4px}
+.analysisTabs button,.segmented button {border-radius:100px}
+.selectionPill {background:var(--glass-lens);border:var(--glass-rim);box-shadow:var(--glass-control);border-radius:100px}
+.month button,.custom button,.contributionHeading button {background:var(--glass-lens);border:var(--glass-rim);box-shadow:var(--glass-control);border-radius:100px}
+.calendar {gap:6px}
+.day,.inactiveCell {border-radius:12px}
+.day {box-shadow:inset 0 1px 0 #fff9}
+.metricCard small,.heading p,.contributionHeading p{color:#536076}
+@media(max-width:760px){
+ .page{gap:14px;--line:#dce4ef}
+ .metricCard{padding:12px;border-radius:19px;gap:6px}
+ .panel{padding:12px;border-radius:22px}
+ .calendar{gap:3px}
+ .day,.inactiveCell{border-radius:8px}
+ .metricCard strong{font-size:clamp(16px,5vw,22px)}
+ .analysisTabs button{min-height:40px}
+ .segmented button{padding-inline:7px}
+}

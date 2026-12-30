@@ -79,3 +79,17 @@
   .dashboard > .judgment { grid-column: 1; grid-row: 2; }
   .dashboard > .rails { grid-row: 3; }
 }
+
+.page {gap:18px}
+.page > *, .page > .dataStatus {background:var(--glass-panel);border:var(--glass-rim);border-radius:25px;box-shadow:var(--glass-elevation)}
+.page .sectionHeading h2 {font-size:17px;letter-spacing:-.02em}
+.switcher {background:var(--glass-recess);border:1px solid #bac9dc5e;border-radius:100px;box-shadow:0 1px 4px #233c5a0d inset}
+.switcher button {border-radius:100px}
+.switcher [aria-pressed=true] {background:var(--glass-lens);box-shadow:var(--glass-control)}
+.ring div {background:linear-gradient(145deg,#fff,#f5f9fe);box-shadow:0 2px 10px #284b6c11 inset}
+.weights thead {background:#eaf0f780}
+.weights tbody tr+tr {border-top-color:#d3dfed8c}
+.statusGrid {border-top-color:#b8c9dc6b}
+@media(max-width:760px){.page{gap:14px}.page>*{border-radius:22px}.page .sectionHeading h2{font-size:16px}}
+
+.dashboard > .judgment {container-type:inline-size}
