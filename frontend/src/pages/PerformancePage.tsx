@@ -26,6 +26,7 @@ const reasons:Record<string,string>={
   partial_coverage:"仅显示已核验区间",daily_gaps:"部分日收益缺失，无法链接收益率",
   no_interval:"需要两个估值时点",current_holdings_unavailable:"当前持仓数据待补齐",
   initial_baseline:"首年零基准",snapshot_gap:"跨日快照变动",
+  market_closed:"休市",non_trading_adjustment:"非交易时段账面调整",
 };
 
 function reason(row?:PerformancePeriod) {
@@ -36,6 +37,7 @@ function metricValue(row:PerformancePeriod|undefined, metric:Metric) {
 }
 function display(row:PerformancePeriod|undefined, metric:Metric, short=false) {
   const v=metricValue(row,metric);
+  if(v==null && row?.reason==="market_closed") return "休市";
   return v == null ? "—" : metric === "amount" ? formatSignedAmount(v,short?0:2) : formatSignedPercent(v,2);
 }
 function tone(value:string|null|undefined) {
@@ -215,7 +217,7 @@ export function PerformancePage() {
             return <button type="button" key={day} aria-label={day+" "+display(row,metric)+(row?.reason?" "+reason(row):value==null?" "+reason(row):"")}
               aria-pressed={!!row&&selected===periodKey(row)} className={styles.day+" "+tone(value)}
               onClick={()=>setSelected(row?periodKey(row):null)}><span>{day===today?"今":Number(day.slice(-2))}</span><strong>{display(row,metric,true)}</strong>
-              {row&&!row.complete&&value!=null&&<small>{row.reason==="initial_baseline"?"初始":row.reason==="snapshot_gap"?"跨日":"估值"}</small>}</button>;
+              {row&&!row.complete&&value!=null&&<small>{row.reason==="initial_baseline"?"初始":row.reason==="snapshot_gap"?"跨日":row.reason==="non_trading_adjustment"?"调整":"估值"}</small>}</button>;
           })}</div>}
         {view==="calendar"&&grain!=="日收益"&&<div className={styles.periodGrid}>
           {visibleRows.map(row=><button type="button" key={periodKey(row)} className={styles.periodCell+" "+tone(metricValue(row,metric))}
@@ -246,6 +248,7 @@ export function PerformancePage() {
       <p><strong>区间计算：</strong>区间包含起止日，以区间末实际记录减去开始日前最近有效记录。今日采用最新持仓估值，历史使用实际快照。</p>
       <p><strong>数据缺失：</strong>缺失日留空，下次有效记录标注跨日变化。</p>
       <p><strong>收益率：</strong>账面盈亏变化 ÷ 期末持仓参考成本，不做几何链接。</p>
+      <p><strong>日期口径：</strong>北京时间早间快照归属前一工作日，周末无变化显示休市；真实非交易时段变动单独标记。暂不区分各市场节假日，历史行情日期按采集时点推定。</p>
     </InlineExplanation>
   </section>;
 }

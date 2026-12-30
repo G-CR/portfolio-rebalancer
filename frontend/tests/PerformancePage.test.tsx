@@ -189,3 +189,23 @@ it("opens the holdings view directly using the unified page URL",async()=>{
   expect(screen.getByRole("button",{name:"持仓盈亏"})).toHaveAttribute("aria-pressed","true");
   expect(screen.queryByRole("region",{name:"收益图表"})).not.toBeInTheDocument();
 });
+
+it("distinguishes market-closed dates from missing data", async () => {
+  const closed = row(today,today,null,null,"market_closed");
+  const response = { ...report, days:[closed] };
+  const user = userEvent.setup();
+  renderWithProviders(<PerformancePage/>, {handlers:[http.get("/api/performance", () => HttpResponse.json(response))]});
+  const cell = await screen.findByRole("button",{name:new RegExp(today)});
+  expect(cell).toHaveTextContent("休市");
+  expect(cell).not.toHaveTextContent("+0");
+  await user.click(cell);
+  expect(cell).toHaveAccessibleName(expect.stringContaining("休市"));
+});
+
+it("labels real non-trading book movements rather than hiding them", async () => {
+  const adjustment = row(today,today,"-8","-0.008","non_trading_adjustment");
+  renderWithProviders(<PerformancePage/>, {handlers:[http.get("/api/performance", () => HttpResponse.json({...report,days:[adjustment]}))]});
+  const cell=await screen.findByRole("button",{name:new RegExp(today)});
+  expect(cell).toHaveTextContent(/[−-]8/);
+  expect(cell).toHaveTextContent("调整");
+});

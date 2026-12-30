@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.domain.book_performance import previous_weekday
 from app.db.session import SessionFactory
 from app.schemas.analytics import PortfolioAnalyticsResponse
 from app.schemas.email_settings import EmailDigestTriggerResult
@@ -123,10 +124,11 @@ def _holding_identity(symbol: str, name: str | None) -> str:
 
 
 def _daily_pnl_html(day: PeriodPerformanceResponse | None, local_date: date) -> str:
-    """Morning digest includes the just-refreshed day, not yesterday's older snapshot."""
+    """Display the P&L attribution date, not the email delivery date."""
+    trade_day = day.date_from if day is not None else previous_weekday(local_date)
     caption = (
         '<p style="margin:0 0 12px;font-size:12px;color:#728076;line-height:1.6;">'
-        f'对应收益日历 {_esc(local_date.isoformat())} · 本次刷新后人民币账面盈亏变化</p>'
+        f'对应收益日历 {_esc(trade_day.isoformat())} · 本次刷新后人民币账面盈亏变化</p>'
     )
     if day is None or day.pnl is None:
         return caption + '<p style="margin:0;font-size:14px;color:#728076;">— 数据暂不可用</p>'
@@ -135,6 +137,7 @@ def _daily_pnl_html(day: PeriodPerformanceResponse | None, local_date: date) -> 
         "initial_baseline": "首日零基准（非单日市场涨跌）",
         "snapshot_gap": "跨日变化（非单日）",
         "snapshot_stale": "包含过期行情估值",
+        "non_trading_adjustment": "非交易时段账面调整",
         "snapshot_manual": "包含手动估值",
         "partial_coverage": "仅显示有效覆盖区间",
         "return_denominator_invalid": "收益率基数不可用",
@@ -381,13 +384,14 @@ async def _run_digest(session: AsyncSession, config, local_date: date) -> str:
         rebalance = None
     daily_pnl: PeriodPerformanceResponse | None = None
     try:
-        # Scheduled and manual digests both refresh before sending. The current
-        # calendar day is the same valuation used by the daily performance view.
+        # A morning refresh belongs to the previous weekday (Saturday -> Friday).
+        # The performance service reads the following morning snapshot as needed.
         # Isolate the optional read so a failure does not suppress the old digest.
+        trade_day = previous_weekday(local_date)
         async with session.begin_nested():
-            performance = await get_performance(session, from_date=local_date, to_date=local_date)
+            performance = await get_performance(session, from_date=trade_day, to_date=trade_day)
             daily_pnl = next(
-                (day for day in performance.days if day.date_from == day.date_to == local_date),
+                (day for day in performance.days if day.date_from == day.date_to == trade_day),
                 None,
             )
     except Exception:

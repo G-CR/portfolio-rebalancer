@@ -480,9 +480,11 @@ def test_daily_contributions_missing_are_not_zero():
 
 
 @pytest.mark.asyncio
-async def test_digest_uses_current_refresh_day_from_shared_performance(monkeypatch):
-    d = date(2026, 12, 30)
+async def test_digest_uses_previous_weekday_from_shared_performance(monkeypatch):
+    d = date(2027, 1, 2)  # Saturday morning
+    target = date(2027, 1, 1)  # Friday; weekday-only convention
     report = PerformanceResponse.from_report(_day(), date(2026, 12, 29), d)
+    report.days[0] = report.days[0].model_copy(update={"date_from": target, "date_to": target})
     @asynccontextmanager
     async def savepoint():
         yield
@@ -494,7 +496,8 @@ async def test_digest_uses_current_refresh_day_from_shared_performance(monkeypat
     monkeypatch.setattr(email_digest, "preview_rebalance_with_defaults", AsyncMock(return_value=None))
     monkeypatch.setattr(email_digest, "send_email", send)
     assert await email_digest._run_digest(session, object(), d) == "sent"
-    performance.assert_awaited_once_with(session, from_date=d, to_date=d)
+    performance.assert_awaited_once_with(session, from_date=target, to_date=target)
+    assert target.isoformat() in send.await_args.kwargs["html"]
     assert "+13.25" in send.await_args.kwargs["html"]
 
 

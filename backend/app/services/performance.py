@@ -15,7 +15,7 @@ from sqlalchemy.orm import selectinload
 from app.core.config import get_settings
 from app.db.models import CostAdjustment, Holding, Snapshot
 from app.domain.performance import Flow, Point, Position
-from app.domain.book_performance import BookPoint, BookPosition, build_book_report
+from app.domain.book_performance import BookPoint, BookPosition, build_book_report, normalize_weekday_observations
 from app.services.analytics import get_portfolio_analytics
 from app.schemas.performance import PerformanceResponse
 from app.services.errors import ServiceError
@@ -157,29 +157,37 @@ async def live_book_point(session: AsyncSession, today: date) -> BookPoint:
 
 async def get_performance(session: AsyncSession, from_date: date | None = None,
                           to_date: date | None = None) -> PerformanceResponse:
-    today = datetime.now(ZoneInfo(get_settings().timezone)).date()
+    now = datetime.now(ZoneInfo(get_settings().timezone))
+    today = now.date()
     end = to_date or today
     if end > today:
-        raise ServiceError(422, "PERFORMANCE_DATE_RANGE", "结束日期不能晚于今天。")
-    base_filter = (Snapshot.snapshot_type == "daily", Snapshot.local_date <= end)
-    first = await session.scalar(select(func.min(Snapshot.local_date)).where(*base_filter))
-    if from_date is None:
-        floor = end - timedelta(days=MAX_DAYS - 1)
-        start = min(max(floor, first), end) if first else end
-    else:
-        start = from_date
-    if start < date(1900, 1, 1) or start > end or (end - start).days >= MAX_DAYS:
+        raise ServiceError(422, "PERFORMANCE_DATE_RANGE", "截止日期不能晚于今天。")
+    if end < date(1900, 1, 1) or (from_date is not None and
+            (from_date < date(1900, 1, 1) or from_date > end or (end - from_date).days >= MAX_DAYS)):
         raise ServiceError(422, "PERFORMANCE_DATE_RANGE", "起止日期无效，查询最多3660天。")
+    # The following morning can contain the close of the requested end date.
+    # Only observations actually mapped to the requested range enter the report.
+    query_end = min(today, end + DAY)
+    base_filter = (Snapshot.snapshot_type == "daily", Snapshot.local_date <= query_end)
+    first = await session.scalar(select(func.min(Snapshot.local_date)).where(*base_filter))
     latest = await session.scalar(select(func.max(Snapshot.local_date)).where(
         Snapshot.snapshot_type == "daily", Snapshot.local_date <= today))
-    # Include preceding observations even if the immediate previous calendar
-    # date was not captured; preserve their actual dates in coverage labels.
     snapshots = list(await session.scalars(select(Snapshot).options(selectinload(Snapshot.items)).where(
         *base_filter).order_by(Snapshot.local_date)))
-    points = [snapshot_book_point(s) for s in snapshots]
+    observations = [(s.captured_at, snapshot_book_point(s)) for s in snapshots]
+    current = None
     if end == today:
         current = await live_book_point(session, today)
-        points = [point for point in points if point.day != today] + [current]
-    report = build_book_report(points, first or (today if end == today else None), start, end,
-                               require_end=(end==today), cumulative=(from_date is None))
+        # Retain the morning capture as a separate observation of yesterday.
+        observations.append((now, current))
+    points = [point for point in normalize_weekday_observations(observations) if point.day <= end]
+    effective_first = min((point.day for point in points), default=None)
+    if from_date is None:
+        floor = end - timedelta(days=MAX_DAYS - 1)
+        start = min(max(floor, effective_first), end) if effective_first else end
+    else:
+        start = from_date
+    report = build_book_report(points, effective_first, start, end,
+                               require_end=(current is not None and not current.valid),
+                               cumulative=(from_date is None), weekdays_only=True)
     return PerformanceResponse.from_report(report, first, latest)

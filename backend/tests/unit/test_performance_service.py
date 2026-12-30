@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timezone, timedelta
 from decimal import Decimal as D
 from types import SimpleNamespace as NS
 
@@ -64,7 +64,7 @@ async def test_service_uses_book_snapshot_not_transaction_amounts():
         async def scalars(self,statement): return [a,b]
         async def execute(self,statement):
             raise AssertionError("Book performance must not require transaction records")
-    report=await get_performance(Session(),b.local_date,b.local_date)
+    report=await get_performance(Session(),b.local_date-timedelta(days=1),b.local_date-timedelta(days=1))
     assert report.summary.pnl==D(12)
     assert report.first_snapshot_date==a.local_date
     assert report.methodology=="holding_book_pnl_delta"
