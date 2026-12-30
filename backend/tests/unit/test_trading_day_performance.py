@@ -74,7 +74,7 @@ async def test_historical_month_end_includes_following_morning_snapshot(monkeypa
     report = await svc.get_performance(session, date(2026,7,31), date(2026,7,31))
     assert report.summary.pnl == D(30)
     assert report.days[0].pnl == D(30)
-    assert session.query_end == date(2026,8,1)
+    assert session.query_end == date(2026,8,3)
 
 
 @pytest.mark.asyncio
@@ -157,3 +157,49 @@ async def test_weekend_live_unavailable_is_not_replaced_by_last_friday_total(mon
     report=await svc.get_performance(session)
     assert report.summary.pnl is None
     assert days(report)["2026-08-02"].reason=="current_holdings_unavailable"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("late_day,hour", [("2026-08-01", 15), ("2026-08-02", 16), ("2026-08-03", 8)])
+async def test_delayed_weekend_capture_backfills_friday_including_fx_change(monkeypatch, late_day, hour):
+    freeze(monkeypatch, "2026-08-05")
+    a=snap("2026-07-31",20,cost=1000)
+    b=snap(late_day,50,hour=hour,cost=1010)
+    # Native quantity and basis are unchanged: CNY cost changed only via FX.
+    for row in (a,b):
+        row.items[0].quantity=D(10)
+        row.items[0].average_cost_price=D(100)
+    session=Session([a,b])
+    report=await svc.get_performance(session,date(2026,7,31),date(2026,8,3))
+    by_day=days(report)
+    assert by_day["2026-07-31"].pnl==D(30)
+    assert by_day["2026-08-01"].reason=="market_closed"
+    assert by_day["2026-08-02"].reason=="market_closed"
+    assert report.summary.pnl==D(30)
+    friday=await svc.get_performance(session,date(2026,7,31),date(2026,7,31))
+    assert friday.summary.pnl==D(30)
+    assert session.query_end==date(2026,8,3)
+
+
+@pytest.mark.asyncio
+async def test_delayed_sunday_capture_does_not_hide_real_weekend_native_basis_edit(monkeypatch):
+    freeze(monkeypatch, "2026-08-05")
+    a=snap("2026-07-31",20,cost=1000)
+    b=snap("2026-08-02",50,hour=16,cost=1000)
+    a.items[0].quantity=b.items[0].quantity=D(10)
+    a.items[0].average_cost_price=D(100)
+    b.items[0].average_cost_price=D(101)
+    report=await svc.get_performance(Session([a,b]),date(2026,7,31),date(2026,8,2))
+    assert days(report)["2026-08-02"].reason=="non_trading_adjustment"
+    assert days(report)["2026-08-02"].pnl==D(30)
+    assert report.summary.pnl==D(30)
+
+
+@pytest.mark.asyncio
+async def test_sunday_late_quote_can_update_existing_friday_but_not_after_real_adjustment(monkeypatch):
+    freeze(monkeypatch, "2026-08-05")
+    a,b,c=[snap("2026-07-31",20),snap("2026-08-01",40),snap("2026-08-02",50,hour=16)]
+    report=await svc.get_performance(Session([a,b,c]),date(2026,7,31),date(2026,8,2))
+    assert days(report)["2026-07-31"].pnl==D(30)
+    assert days(report)["2026-08-02"].reason=="market_closed"
+    assert report.summary.pnl==D(30)

@@ -131,9 +131,16 @@ def snapshot_book_point(snapshot) -> BookPoint:
                 ("|".join((item.symbol, item.account_name, item.trade_currency))).encode()
             ).hexdigest()
             previous = holdings.get(key)
+            quantity = _decimal(getattr(item,"quantity",None))
+            unit_cost = _decimal(getattr(item,"average_cost_price",None))
+            native_cost = quantity * unit_cost if quantity is not None and unit_cost is not None else None
+            if previous:
+                quantity = quantity + previous.quantity if quantity is not None and previous.quantity is not None else None
+                native_cost = native_cost + previous.native_cost if native_cost is not None and previous.native_cost is not None else None
             holdings[key] = BookPosition(key, item.symbol, item.holding_name,
                                          pnl + (previous.pnl if previous else ZERO),
-                                         cost + (previous.cost if previous else ZERO))
+                                         cost + (previous.cost if previous else ZERO),
+                                         quantity,native_cost)
     return BookPoint(snapshot.local_date, tuple(holdings.values()),
                      quality=_quality(snapshot.has_stale_data, snapshot.has_manual_data))
 
@@ -150,7 +157,9 @@ async def live_book_point(session: AsyncSession, today: date) -> BookPoint:
         pnl, cost = _decimal(item.unrealized_pnl), _decimal(item.cost_cny)
         if pnl is None or cost is None or cost < ZERO:
             return BookPoint(today, (), valid=False, quality="current_holdings_unavailable")
-        positions.append(BookPosition(str(item.holding_id), item.symbol, item.name, pnl, cost))
+        positions.append(BookPosition(str(item.holding_id), item.symbol, item.name, pnl, cost,
+                                      _decimal(getattr(item,"quantity",None)),
+                                      _decimal(getattr(item,"cost_trade_currency",None))))
     return BookPoint(today, tuple(positions),
                      quality=_quality(analytics.has_stale_data, analytics.has_manual_data))
 
@@ -165,9 +174,11 @@ async def get_performance(session: AsyncSession, from_date: date | None = None,
     if end < date(1900, 1, 1) or (from_date is not None and
             (from_date < date(1900, 1, 1) or from_date > end or (end - from_date).days >= MAX_DAYS)):
         raise ServiceError(422, "PERFORMANCE_DATE_RANGE", "起止日期无效，查询最多3660天。")
-    # The following morning can contain the close of the requested end date.
-    # Only observations actually mapped to the requested range enter the report.
-    query_end = min(today, end + DAY)
+    # Friday may be captured late on Saturday/Sunday or before Monday opens.
+    # Read through Monday for a Friday/weekend end date, then filter by
+    # attributed date so later Monday intraday observations never enter Friday.
+    lookahead = 3 if end.weekday()==4 else 2 if end.weekday()==5 else 1
+    query_end = min(today, end + DAY*lookahead)
     base_filter = (Snapshot.snapshot_type == "daily", Snapshot.local_date <= query_end)
     first = await session.scalar(select(func.min(Snapshot.local_date)).where(*base_filter))
     latest = await session.scalar(select(func.max(Snapshot.local_date)).where(

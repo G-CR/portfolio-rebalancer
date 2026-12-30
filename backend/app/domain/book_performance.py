@@ -24,6 +24,8 @@ class BookPosition:
     name: str
     pnl: Decimal
     cost: Decimal
+    quantity: Decimal | None=None
+    native_cost: Decimal | None=None
 
 
 @dataclass(frozen=True)
@@ -42,18 +44,38 @@ def previous_weekday(day: date) -> date:
     return day
 
 
+def _basis_changed(previous: BookPoint | None, point: BookPoint) -> bool:
+    """Separate actual native holding/cost edits from CNY cost changes due to FX."""
+    if previous is None:
+        return False
+    before={p.holding_id:p for p in previous.positions}
+    after={p.holding_id:p for p in point.positions}
+    if before.keys()!=after.keys():
+        return True
+    for key,a in before.items():
+        b=after[key]
+        if a.quantity is not None and b.quantity is not None and a.quantity!=b.quantity:
+            return True
+        # Older/partial inputs without a native basis stay conservative.
+        if a.native_cost is not None and b.native_cost is not None:
+            if a.native_cost!=b.native_cost:
+                return True
+        elif a.cost!=b.cost:
+            return True
+    return False
+
+
 def normalize_weekday_observations(
     observations: Iterable[tuple[datetime, BookPoint]],
 ) -> list[BookPoint]:
     """Project observations onto a weekday P&L calendar, without writing snapshots.
 
-    A normal Shanghai morning capture (06:00-09:29) observes the previous
-    weekday's combined A/US session. The 06:00 cutoff is after either US
-    regular closing time; 09:30 is the A-share opening. For other captures
-    there is no reliable historical quote-date metadata, so retain their
-    observation date. Weekends with unchanged book values are not returns.
-    Nonzero changes observed outside that normal morning cycle are preserved.
-    This intentionally uses weekdays, not an asserted exchange holiday calendar.
+    Normal 06:00-09:29 Shanghai captures represent the preceding weekday.
+    After missed refreshes, delayed weekend/premarket Monday valuations with
+    unchanged native quantities and cost basis belong to the previous Friday.
+    True holding/cost edits and manual valuation changes remain on their
+    observed day; no observation may be assigned before a recorded edit.
+    Weekend dates are not inferred to be exchange trading holidays.
     """
     result: dict[date, BookPoint] = {}
     previous: BookPoint | None = None
@@ -63,30 +85,37 @@ def normalize_weekday_observations(
         local = captured_at.astimezone(shanghai)
         morning = local.date() == point.day and time(6) <= local.time() < time(9, 30)
         yesterday = point.day - DAY
+        closed_capture = point.day.weekday() >= 5 or (morning and yesterday.weekday() >= 5)
         target = yesterday if point.valid and morning and yesterday.weekday() < 5 else point.day
-        # Do not move a late observation earlier than one already accounted for.
-        if previous and target < previous.day:
-            target = point.day
-        # If a stored morning observation already captured the previous session,
-        # a subsequent live edit before opening must not silently change that day.
         same_book = previous is not None and {p.holding_id:p for p in previous.positions} == {
             p.holding_id:p for p in point.positions}
-        live_edit = (point.valid and morning and previous_capture_day == point.day and
-                     previous is not None and target == previous.day and not same_book)
+        edited = _basis_changed(previous,point) or point.quality=="snapshot_manual"
+        # A second observation before opening can be a true live adjustment.
+        # A late quote with unchanged native basis is still the previous session.
+        live_edit = (point.valid and morning and previous_capture_day==point.day and
+                     previous is not None and target==previous.day and edited and not same_book)
         if live_edit:
-            target = point.day
-        outside_session = target == point.day and (point.day.weekday() >= 5 or
-                                                   (morning and yesterday.weekday() >= 5) or live_edit)
+            target=point.day
+        if point.valid and closed_capture and target==point.day:
+            if same_book:
+                continue
+            fallback=previous_weekday(point.day)
+            if previous is not None and not edited and previous.day<=fallback:
+                target=fallback
+        # Do not backdate a later quote past a genuine weekend edit.
+        if previous and target<previous.day:
+            target=point.day
+        outside_session = target==point.day and (closed_capture or live_edit)
         if outside_session and point.valid:
             if same_book:
                 continue
-            point = replace(point, outside_session=True)
-        normalized = replace(point, day=target)
-        result[target] = normalized
+            point=replace(point,outside_session=True)
+        normalized=replace(point,day=target)
+        result[target]=normalized
         if normalized.valid:
-            previous = normalized
-            previous_capture_day = point.day
-    return sorted(result.values(), key=lambda p:p.day)
+            previous=normalized
+            previous_capture_day=point.day
+    return sorted(result.values(),key=lambda p:p.day)
 
 
 def _has_weekday(a: date, b: date) -> bool:

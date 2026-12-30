@@ -494,8 +494,9 @@ async def test_snapshot_not_found_returns_structured_error(api_client) -> None:
     }
 
 
+@pytest.mark.parametrize("late_day, hour", [(1,8),(2,16),(3,8)])
 async def test_performance_api_attributes_weekend_morning_and_preserves_raw_snapshots(
-    api_client, db_session, monkeypatch,
+    api_client, db_session, monkeypatch, late_day, hour,
 ) -> None:
     from app.services import performance as performance_service
 
@@ -508,12 +509,18 @@ async def test_performance_api_attributes_weekend_morning_and_preserves_raw_snap
     await _seed_complete_portfolio(api_client, db_session)
 
     # Snapshot captures are real persisted daily rows, not mocked BookPoints.
-    for month, day, price in [(7, 31, "100"), (8, 1, "105"), (8, 2, "105"),
-                              (8, 3, "105"), (8, 4, "110")]:
-        captured = datetime(2026, month, day, 8, tzinfo=shanghai)
+    captures=[(7,31,8,"100"),(8,late_day,hour,"105")]
+    captures.extend((8,day,8,"105") for day in range(late_day+1,4))
+    captures.append((8,4,8,"110"))
+    for month, day, hour, price in captures:
+        captured = datetime(2026, month, day, hour, tzinfo=shanghai)
         db_session.add(MarketData(data_type="price", symbol="SPY", source="test-provider",
                                  value=Decimal(price), market_time=captured, fetched_at=captured,
                                  status="valid"))
+        if month == 8:
+            db_session.add(MarketData(data_type="fx", symbol="USD/CNY", source="test-provider",
+                                     value=Decimal("7.21"), market_time=captured, fetched_at=captured,
+                                     status="valid"))
         await db_session.flush()
         assert await create_daily_snapshot_if_complete(db_session, now=captured) is not None
         await db_session.commit()
@@ -530,15 +537,15 @@ async def test_performance_api_attributes_weekend_morning_and_preserves_raw_snap
     assert response.status_code == 200, response.text
     payload = response.json()
     by_date = {row["date_from"]: row for row in payload["days"]}
-    assert Decimal(by_date["2026-07-31"]["pnl"]) == Decimal("108")
+    assert Decimal(by_date["2026-07-31"]["pnl"]) == Decimal("108.45")
     assert by_date["2026-08-01"]["pnl"] is None
     assert by_date["2026-08-01"]["reason"] == "market_closed"
     assert by_date["2026-08-02"]["reason"] == "market_closed"
-    assert Decimal(by_date["2026-08-03"]["pnl"]) == Decimal("108")
-    assert [Decimal(row["pnl"]) for row in payload["months"]] == [Decimal("108"), Decimal("108")]
-    assert Decimal(payload["summary"]["pnl"]) == Decimal("216")
+    assert Decimal(by_date["2026-08-03"]["pnl"]) == Decimal("108.15")
+    assert [Decimal(row["pnl"]) for row in payload["months"]] == [Decimal("108.45"), Decimal("108.15")]
+    assert Decimal(payload["summary"]["pnl"]) == Decimal("216.60")
     friday = await api_client.get("/api/performance", params={
         "from_date": "2026-07-31", "to_date": "2026-07-31"})
     assert friday.status_code == 200, friday.text
-    assert Decimal(friday.json()["summary"]["pnl"]) == Decimal("108")
+    assert Decimal(friday.json()["summary"]["pnl"]) == Decimal("108.45")
     assert await raw_rows() == before
