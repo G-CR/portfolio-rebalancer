@@ -26,7 +26,8 @@ const reasons:Record<string,string>={
   partial_coverage:"仅显示已核验区间",daily_gaps:"部分日收益缺失，无法链接收益率",
   no_interval:"需要两个估值时点",current_holdings_unavailable:"当前持仓数据待补齐",
   initial_baseline:"首年零基准",snapshot_gap:"跨日快照变动",
-  market_closed:"休市",non_trading_adjustment:"非交易时段账面调整",
+  market_closed:"休市",non_trading_adjustment:"含非交易日账面调整",
+  pending_weekday_adjustment:"含待顺延的周末调整",
 };
 
 function reason(row?:PerformancePeriod) {
@@ -116,7 +117,7 @@ export function PerformancePage() {
   // separate portfolio query or the previous historical partial subtotal.
   const currentRow=allReport?.summary;
   const currentStatus=all.isPending?"当前持仓加载中":currentRow?.pnl==null?
-    reason(currentRow):"当前持仓 · 不含已卖出";
+    reason(currentRow):currentRow.reason==="pending_weekday_adjustment"?reason(currentRow):"当前持仓 · 不含已卖出";
   const totalCards = [
     {label:"今日",preset:"当日" as const,row:allReport?.days.find(d=>d.date_from===today)},
     {label:"本月",preset:"本月" as const,row:allReport?.months.find(d=>d.date_from.slice(0,7)===today.slice(0,7))},
@@ -248,7 +249,7 @@ export function PerformancePage() {
       <p><strong>区间计算：</strong>区间包含起止日，以区间末实际记录减去开始日前最近有效记录。今日采用最新持仓估值，历史使用实际快照。</p>
       <p><strong>数据缺失：</strong>缺失日留空，下次有效记录标注跨日变化。</p>
       <p><strong>收益率：</strong>账面盈亏变化 ÷ 期末持仓参考成本，不做几何链接。</p>
-      <p><strong>日期口径：</strong>北京时间早间快照归属前一工作日，周末无变化显示休市；真实非交易时段变动单独标记。暂不区分各市场节假日，历史行情日期按采集时点推定。</p>
+      <p><strong>日期口径：</strong>北京时间早间快照归属前一工作日，周末统一显示休市；真实周末调整顺延到下一工作日并标记。若当前仍处周末，累计包含待顺延调整，日、月、年收益在下一工作日计入。暂不区分各市场节假日。</p>
     </InlineExplanation>
   </section>;
 }

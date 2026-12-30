@@ -209,3 +209,12 @@ it("labels real non-trading book movements rather than hiding them", async () =>
   expect(cell).toHaveTextContent(/[−-]8/);
   expect(cell).toHaveTextContent("调整");
 });
+
+
+it("keeps actual cumulative value visible while a weekend adjustment awaits attribution",async()=>{
+  const pending=row(year,today,"45","0.045","pending_weekday_adjustment");
+  renderWithProviders(<PerformancePage/>,{handlers:[http.get("/api/performance",()=>HttpResponse.json({...report,summary:pending}))]});
+  const cumulative=await screen.findByRole("button",{name:/累计收益/});
+  await waitFor(()=>expect(cumulative).toHaveTextContent("+45.00"));
+  expect(cumulative).toHaveTextContent("含待顺延的周末调整");
+});

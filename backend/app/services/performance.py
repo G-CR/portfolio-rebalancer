@@ -3,6 +3,7 @@ Legacy transaction-flow helpers remain for compatibility, but the report
 uses only observed account book P&L and requires no historical sale proceeds.
 """
 from bisect import bisect_left
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation, localcontext
 from hashlib import sha256
@@ -15,7 +16,7 @@ from sqlalchemy.orm import selectinload
 from app.core.config import get_settings
 from app.db.models import CostAdjustment, Holding, Snapshot
 from app.domain.performance import Flow, Point, Position
-from app.domain.book_performance import BookPoint, BookPosition, build_book_report, normalize_weekday_observations
+from app.domain.book_performance import BookPoint, BookPosition, build_book_report, normalize_weekday_observations, defer_weekend_adjustments
 from app.services.analytics import get_portfolio_analytics
 from app.schemas.performance import PerformanceResponse
 from app.services.errors import ServiceError
@@ -191,8 +192,15 @@ async def get_performance(session: AsyncSession, from_date: date | None = None,
         current = await live_book_point(session, today)
         # Retain the morning capture as a separate observation of yesterday.
         observations.append((now, current))
-    points = [point for point in normalize_weekday_observations(observations) if point.day <= end]
-    effective_first = min((point.day for point in points), default=None)
+    normalized = normalize_weekday_observations(observations)
+    raw_points = [point for point in normalized if point.day <= end]
+    projected = defer_weekend_adjustments(normalized)
+    points = [point for point in projected if point.day <= end]
+    effective_first = min((point.day for point in raw_points), default=None)
+    # A failed current read must not be masked by a known but partial
+    # weekend adjustment projected onto today's date.
+    if current is not None and not current.valid and today.weekday()<5:
+        points=[point for point in points if point.day!=today]+[current]
     if from_date is None:
         floor = end - timedelta(days=MAX_DAYS - 1)
         start = min(max(floor, effective_first), end) if effective_first else end
@@ -201,4 +209,12 @@ async def get_performance(session: AsyncSession, from_date: date | None = None,
     report = build_book_report(points, effective_first, start, end,
                                require_end=(current is not None and not current.valid),
                                cumulative=(from_date is None), weekdays_only=True)
+    # On the weekend itself the cumulative card remains the actual current
+    # holding book P&L. The calendar/month/year allocation waits until Monday,
+    # with a visible pending label rather than silently discarding that amount.
+    pending = (from_date is None and end==today and current is not None and current.valid
+               and today.weekday()>=5 and any(p.valid and p.day>end for p in projected))
+    if pending:
+        actual = build_book_report(raw_points,effective_first,start,end,cumulative=True,weekdays_only=True)
+        report = replace(report,summary=replace(actual.summary,complete=False,reason="pending_weekday_adjustment"))
     return PerformanceResponse.from_report(report, first, latest)

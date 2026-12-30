@@ -86,9 +86,10 @@ async def test_weekend_real_book_change_is_retained_and_labeled(monkeypatch):
                        snap("2026-08-04", 70, cost=1005)])
     report = await svc.get_performance(session, date(2026,7,31), date(2026,8,3))
     by_day = days(report)
-    assert by_day["2026-08-02"].pnl == D(-5)
-    assert by_day["2026-08-02"].reason == "non_trading_adjustment"
-    assert by_day["2026-08-03"].pnl == D(25)
+    assert by_day["2026-08-02"].pnl is None
+    assert by_day["2026-08-02"].reason == "market_closed"
+    assert by_day["2026-08-03"].pnl == D(20)
+    assert by_day["2026-08-03"].reason == "non_trading_adjustment"
     assert report.summary.pnl == D(50)
 
 
@@ -130,9 +131,11 @@ async def test_live_cost_edit_after_saturday_morning_is_not_backdated(monkeypatc
     monkeypatch.setattr(svc,"get_portfolio_analytics",current)
     report=await svc.get_performance(session)
     assert days(report)["2026-07-31"].pnl==D(30)
-    assert days(report)["2026-08-01"].pnl==D(-5)
-    assert days(report)["2026-08-01"].reason=="non_trading_adjustment"
+    assert days(report)["2026-08-01"].pnl is None
+    assert days(report)["2026-08-01"].reason=="market_closed"
     assert report.summary.pnl==D(45)
+    assert report.summary.reason=="pending_weekday_adjustment"
+    assert sum(d.pnl for d in report.days if d.pnl is not None)==D(50)
 
 
 @pytest.mark.asyncio
@@ -156,7 +159,7 @@ async def test_weekend_live_unavailable_is_not_replaced_by_last_friday_total(mon
     monkeypatch.setattr(svc,"live_book_point",current)
     report=await svc.get_performance(session)
     assert report.summary.pnl is None
-    assert days(report)["2026-08-02"].reason=="current_holdings_unavailable"
+    assert days(report)["2026-08-02"].reason=="market_closed"
 
 
 @pytest.mark.asyncio
@@ -189,9 +192,11 @@ async def test_delayed_sunday_capture_does_not_hide_real_weekend_native_basis_ed
     a.items[0].quantity=b.items[0].quantity=D(10)
     a.items[0].average_cost_price=D(100)
     b.items[0].average_cost_price=D(101)
-    report=await svc.get_performance(Session([a,b]),date(2026,7,31),date(2026,8,2))
-    assert days(report)["2026-08-02"].reason=="non_trading_adjustment"
-    assert days(report)["2026-08-02"].pnl==D(30)
+    report=await svc.get_performance(Session([a,b]),date(2026,7,31),date(2026,8,3))
+    assert days(report)["2026-08-02"].reason=="market_closed"
+    assert days(report)["2026-08-02"].pnl is None
+    assert days(report)["2026-08-03"].reason=="non_trading_adjustment"
+    assert days(report)["2026-08-03"].pnl==D(30)
     assert report.summary.pnl==D(30)
 
 
@@ -203,3 +208,49 @@ async def test_sunday_late_quote_can_update_existing_friday_but_not_after_real_a
     assert days(report)["2026-07-31"].pnl==D(30)
     assert days(report)["2026-08-02"].reason=="market_closed"
     assert report.summary.pnl==D(30)
+
+
+@pytest.mark.asyncio
+async def test_deferred_correction_crosses_year_and_month_without_changing_total(monkeypatch):
+    freeze(monkeypatch,"2028-01-05")
+    session=Session([snap("2027-12-31",10),snap("2028-01-01",30),
+                     snap("2028-01-02",25,cost=1005),
+                     snap("2028-01-03",25,cost=1005),
+                     snap("2028-01-04",35,cost=1005)])
+    report=await svc.get_performance(session,date(2027,12,30),date(2028,1,3))
+    by_day=days(report)
+    assert by_day["2028-01-01"].reason=="market_closed"
+    assert by_day["2028-01-02"].reason=="market_closed"
+    assert by_day["2028-01-03"].reason=="non_trading_adjustment"
+    assert by_day["2028-01-03"].pnl==D(5)
+    assert [row.pnl for row in report.months]==[D(30),D(5)]
+    assert [row.pnl for row in report.years]==[D(30),D(5)]
+    assert report.summary.pnl==D(35)
+
+
+@pytest.mark.asyncio
+async def test_month_end_sunday_edit_only_enters_next_month(monkeypatch):
+    freeze(monkeypatch,"2027-02-04")
+    session=Session([snap("2027-01-29",20),snap("2027-01-30",50),
+                     snap("2027-01-31",45,cost=1005),snap("2027-02-01",45,cost=1005),
+                     snap("2027-02-02",70,cost=1005)])
+    jan=await svc.get_performance(session,date(2027,1,29),date(2027,1,31))
+    feb=await svc.get_performance(session,date(2027,2,1),date(2027,2,1))
+    assert jan.summary.pnl==D(30)
+    assert feb.summary.pnl==D(20)
+    assert days(feb)["2027-02-01"].reason=="non_trading_adjustment"
+    assert days(jan)["2027-01-31"].pnl is None
+
+
+@pytest.mark.asyncio
+async def test_weekend_invalid_does_not_show_number_or_hide_available_pending_total(monkeypatch):
+    freeze(monkeypatch,"2026-08-02")
+    session=Session([snap("2026-07-31",20),snap("2026-08-01",50),snap("2026-08-02",45,cost=1005)])
+    async def current(_session,today):
+        return svc.BookPoint(today,(svc.BookPosition("a","ETF","ETF",D(45),D(1005)),))
+    monkeypatch.setattr(svc,"live_book_point",current)
+    report=await svc.get_performance(session)
+    assert report.summary.pnl==D(45)
+    assert report.summary.reason=="pending_weekday_adjustment"
+    assert days(report)["2026-08-02"].reason=="market_closed"
+    assert days(report)["2026-08-02"].pnl is None

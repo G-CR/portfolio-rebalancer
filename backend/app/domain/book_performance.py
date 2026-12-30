@@ -118,6 +118,31 @@ def normalize_weekday_observations(
     return sorted(result.values(),key=lambda p:p.day)
 
 
+def defer_weekend_adjustments(points: Iterable[BookPoint]) -> list[BookPoint]:
+    """Roll weekend book observations forward; never modify the raw snapshots.
+
+    When Monday also has a valuation, the final Monday state telescopes
+    both the weekend adjustment and Monday movement exactly once. A known
+    weekend adjustment survives missing Monday data as a labelled observation.
+    """
+    projected: dict[date,BookPoint] = {}
+    for point in sorted(points,key=lambda p:p.day):
+        if point.day.weekday()>=5:
+            if not point.valid:
+                continue
+            target=point.day
+            while target.weekday()>=5:
+                target+=DAY
+            point=replace(point,day=target,outside_session=True)
+        earlier=projected.get(point.day)
+        if earlier is not None and earlier.outside_session and earlier.valid:
+            if not point.valid:
+                continue
+            point=replace(point,outside_session=True)
+        projected[point.day]=point
+    return sorted(projected.values(),key=lambda p:p.day)
+
+
 def _has_weekday(a: date, b: date) -> bool:
     if b < a:
         return False
@@ -137,6 +162,8 @@ def build_book_report(points: Iterable[BookPoint], opened_on: date | None,
     zero=BookPoint(initial-DAY,()) if initial else None
 
     def period(a: date,b: date,*,daily:bool=False) -> Period:
+        if daily and weekdays_only and b.weekday()>=5 and b not in observed:
+            return missing(a,b,"market_closed")
         if require_end and b==end and (b not in observed or not observed[b].valid):
             return missing(a,b,(observed[b].quality if b in observed else None) or "current_holdings_unavailable")
         if opened_on and b<opened_on:

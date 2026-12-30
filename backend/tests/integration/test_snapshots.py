@@ -549,3 +549,42 @@ async def test_performance_api_attributes_weekend_morning_and_preserves_raw_snap
     assert friday.status_code == 200, friday.text
     assert Decimal(friday.json()["summary"]["pnl"]) == Decimal("108.45")
     assert await raw_rows() == before
+
+
+async def test_weekend_native_cost_change_rolls_into_next_month(api_client, db_session, monkeypatch):
+    from uuid import UUID
+    from app.db.models import Holding
+    from app.services import performance as performance_service
+    shanghai=ZoneInfo("Asia/Shanghai")
+    class FixedClock(datetime):
+        @classmethod
+        def now(cls,tz=None):
+            return datetime(2027,2,5,15,tzinfo=shanghai).astimezone(tz)
+    monkeypatch.setattr(performance_service,"datetime",FixedClock)
+    seeded=await _seed_complete_portfolio(api_client,db_session)
+    holding=await db_session.get(Holding,UUID(seeded["holding"]["id"]))
+    for month,day,price in [(1,29,"100"),(1,30,"105"),(1,31,"105"),(2,1,"105"),(2,2,"110")]:
+        captured=datetime(2027,month,day,8,tzinfo=shanghai)
+        if month==1 and day==31:
+            holding.average_cost_price=Decimal("91")
+        db_session.add(MarketData(data_type="price",symbol="SPY",source="test-provider",value=Decimal(price),
+                                  market_time=captured,fetched_at=captured,status="valid"))
+        await db_session.flush()
+        assert await create_daily_snapshot_if_complete(db_session,now=captured) is not None
+        await db_session.commit()
+    before=(await db_session.execute(select(Snapshot.id,Snapshot.local_date,Snapshot.captured_at)
+                                    .order_by(Snapshot.captured_at))).all()
+    response=await api_client.get("/api/performance",params={"from_date":"2027-01-29","to_date":"2027-02-01"})
+    assert response.status_code==200,response.text
+    payload=response.json()
+    by_date={row["date_from"]:row for row in payload["days"]}
+    assert Decimal(by_date["2027-01-29"]["pnl"])==Decimal("108")
+    assert by_date["2027-01-30"]["reason"]=="market_closed"
+    assert by_date["2027-01-31"]["reason"]=="market_closed"
+    assert Decimal(by_date["2027-02-01"]["pnl"])==Decimal("86.40")
+    assert by_date["2027-02-01"]["reason"]=="non_trading_adjustment"
+    assert [Decimal(row["pnl"]) for row in payload["months"]]==[Decimal("108"),Decimal("86.4")]
+    assert Decimal(payload["summary"]["pnl"])==Decimal("194.4")
+    after=(await db_session.execute(select(Snapshot.id,Snapshot.local_date,Snapshot.captured_at)
+                                   .order_by(Snapshot.captured_at))).all()
+    assert after==before
