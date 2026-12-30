@@ -335,10 +335,10 @@ html { background:#e9eff6; scroll-padding-top:calc(var(--topbar-height) + 36px);
   overflow:hidden;
 }
 .work-drawer__header,.work-drawer__footer { background:var(--glass-panel); }
-.work-drawer__body { background:#ffffffd9; }
+.work-drawer__body { background:#ffffffc2; }
 .work-drawer__close { background:var(--glass-lens); border:var(--glass-rim); border-radius:50%; box-shadow:var(--glass-control); }
 @supports (backdrop-filter:blur(24px)) or (-webkit-backdrop-filter:blur(24px)) {
-  .work-drawer { background:var(--glass-material); backdrop-filter:saturate(140%) blur(24px); -webkit-backdrop-filter:saturate(140%) blur(24px); }
+  .work-drawer { background:var(--glass-material); backdrop-filter:saturate(125%) blur(18px); -webkit-backdrop-filter:saturate(125%) blur(18px); }
 }
 .route-workspace { border:var(--glass-rim); border-radius:24px; box-shadow:var(--glass-elevation); background:var(--glass-panel); }
 @media(max-width:760px) {

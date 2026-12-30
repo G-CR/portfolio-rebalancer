@@ -398,8 +398,8 @@
 @supports (backdrop-filter:blur(24px)) or (-webkit-backdrop-filter:blur(24px)) {
   .sidebar,.topbar {
     background:var(--glass-material);
-    backdrop-filter:saturate(145%) blur(24px);
-    -webkit-backdrop-filter:saturate(145%) blur(24px);
+    backdrop-filter:saturate(125%) blur(17px);
+    -webkit-backdrop-filter:saturate(125%) blur(17px);
   }
 }
 .brand {height:76px;padding-inline:17px;gap:10px;border-bottom-color:#a6b8d024!important}
