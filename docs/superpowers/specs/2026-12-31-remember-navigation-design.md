@@ -1,0 +1,5 @@
+# Remember the last menu (2026-12-31)
+- Only the seven primary, allowlisted paths are stored in localStorage. No credentials, form values, filters, query parameters or investment data are persisted by this feature.
+- On a new app mount at the bare root, restore the saved path after authentication. Explicit deep links, search parameters and hashes are authoritative. Restoring replaces the temporary history entry.
+- Navigation within the app, including choosing Overview, updates memory without redirecting. Missing, blocked or invalid storage falls back to Overview. Independent browser profiles/devices retain independent preferences.
+- Verify real mobile navigation, reopening root, selecting Overview, login, explicit links and invalid stored paths using Playwright with mock data. Frontend-only change.

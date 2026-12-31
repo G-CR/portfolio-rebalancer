@@ -10,6 +10,7 @@ import { PerformancePage } from "../pages/PerformancePage";
 import { RebalancePage } from "../pages/RebalancePage";
 import { SnapshotsPage } from "../pages/SnapshotsPage";
 import { APP_ROUTES } from "./navigation";
+import { RememberNavigation } from "./RememberNavigation";
 
 // The production container currently compiles JSX in classic mode.
 (globalThis as typeof globalThis & { React?: typeof React }).React ??= React;
@@ -48,7 +49,7 @@ function RouteWorkspace({
 const router = createBrowserRouter([
   {
     path: "/",
-    element: <AppShell />,
+    element: <RememberNavigation><AppShell /></RememberNavigation>,
     children: [...APP_ROUTES.map((route) => {
       const element = route.path === "/"
         ? <DashboardPage />
