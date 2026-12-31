@@ -257,3 +257,27 @@ test("calendar highlights only the real positive and negative extremes of the vi
   await expect(gain).toHaveCount(0);
   await expect(loss).toHaveCount(0);
 });
+
+test.describe("touch period toggle",()=>{
+  test.use({hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
+  test("tapping the selected day, month or year restores whole-range contribution",async({page})=>{
+    await page.clock.install({time:new Date("2026-12-29T07:00:00Z")});
+    await seedPortfolio(page);
+    await page.route("**/api/performance**",route=>route.fulfill({json:report}));
+    await page.goto("/performance");
+    const contribution=page.getByRole("region",{name:"标的收益贡献"});
+    const reset=contribution.getByRole("button",{name:"查看整个区间"});
+    for(const [grain,label] of [["日收益","2026-12-29"],["月收益","2026-12"],["年收益","2026年"]]){
+      await page.getByRole("button",{name:grain,exact:true}).tap();
+      const cell=page.getByRole("button",{name:new RegExp("^"+label+" ")});
+      await expect(cell).toHaveAttribute("aria-pressed","false");
+      await cell.tap();
+      await expect(cell).toHaveAttribute("aria-pressed","true");
+      await expect(reset).toBeVisible();
+      await cell.tap();
+      await expect(cell).toHaveAttribute("aria-pressed","false");
+      await expect(reset).toHaveCount(0);
+      await expect(contribution).toContainText("VOO");
+    }
+  });
+});

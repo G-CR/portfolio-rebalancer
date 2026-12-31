@@ -236,3 +236,34 @@ it("shows pre-open dates as awaiting the session instead of missing data",async(
   const cell=await screen.findByRole("button",{name:new RegExp(today)});
   expect(cell).toHaveTextContent("待开盘");
 });
+
+it.each([
+  ["日收益","日历图",today,"DAY"],
+  ["月收益","日历图",today.slice(0,7),"MONTH"],
+  ["年收益","日历图",today.slice(0,4)+"年","YEAR"],
+  ["日收益","柱状图",today,"DAY"],
+  ["月收益","柱状图",today.slice(0,7),"MONTH"],
+  ["年收益","柱状图",today.slice(0,4)+"年","YEAR"],
+])("toggles the selected %s period in %s",async(grain,view,label,symbol)=>{
+  const user=userEvent.setup();
+  const contrib=(period:ReturnType<typeof row>,symbol:string)=>({...period,
+    contributions:[{holding_id:symbol,symbol,name:"Asset "+symbol,pnl:period.pnl!}]});
+  const data={...report,summary:contrib(report.summary,"TOTAL"),
+    days:[contrib(report.days[0],"DAY")],months:[contrib(report.months[0],"MONTH")],
+    years:[contrib(report.years[0],"YEAR")]};
+  renderWithProviders(<PerformancePage/>,{handlers:[http.get("/api/performance",()=>HttpResponse.json(data))]});
+  const contribution=screen.getByRole("region",{name:"标的收益贡献"});
+  await within(contribution).findByText("TOTAL");
+  await user.click(screen.getByRole("button",{name:grain}));
+  await user.click(screen.getByRole("button",{name:view}));
+  const cell=await screen.findByRole("button",{name:new RegExp("^"+label+" ")});
+  expect(cell).toHaveAttribute("aria-pressed","false");
+  await user.click(cell);
+  expect(cell).toHaveAttribute("aria-pressed","true");
+  expect(within(contribution).getByText(symbol)).toBeVisible();
+  expect(within(contribution).getByRole("button",{name:"查看整个区间"})).toBeVisible();
+  await user.click(cell);
+  expect(cell).toHaveAttribute("aria-pressed","false");
+  expect(within(contribution).getByText("TOTAL")).toBeVisible();
+  expect(within(contribution).queryByRole("button",{name:"查看整个区间"})).not.toBeInTheDocument();
+});

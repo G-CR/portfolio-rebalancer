@@ -111,6 +111,10 @@ export function PerformancePage() {
   const [metric,setMetric]=useState<Metric>("amount");
   const [view,setView]=useState<"calendar"|"bar">("calendar");
   const [selected,setSelected]=useState<string|null>(null);
+  function togglePeriod(row?: PerformancePeriod) {
+    const key=row?periodKey(row):null;
+    setSelected(previous=>previous===key?null:key);
+  }
   const [error,setError]=useState("");
   const all=usePerformance({});
   const active=usePerformance(range);
@@ -234,17 +238,17 @@ export function PerformancePage() {
             const extremeLabel=extreme==="gain"?" 区间最大盈利":extreme==="loss"?" 区间最大亏损":"";
             return <button type="button" key={day} aria-label={day+" "+display(row,metric)+(row?.reason?" "+reason(row):value==null?" "+reason(row):"")+extremeLabel}
               aria-pressed={!!row&&selected===periodKey(row)} data-extreme={extreme} className={styles.day+" "+tone(value)}
-              onClick={()=>setSelected(row?periodKey(row):null)}><span>{day===today?"今":Number(day.slice(-2))}</span><strong>{display(row,metric,true)}</strong>
+              onClick={()=>togglePeriod(row)}><span>{day===today?"今":Number(day.slice(-2))}</span><strong>{display(row,metric,true)}</strong>
               {row&&!row.complete&&value!=null&&<small>{row.reason==="pending_daily_snapshot"?"待日结":row.reason==="initial_baseline"?"初始":row.reason==="snapshot_gap"?"跨日":row.reason==="non_trading_adjustment"?"调整":"估值"}</small>}</button>;
           })}</div>}
         {view==="calendar"&&grain!=="日收益"&&<div className={styles.periodGrid}>
           {visibleRows.map(row=><button type="button" key={periodKey(row)} className={styles.periodCell+" "+tone(metricValue(row,metric))}
-            aria-label={labelFor(row)+" "+display(row,metric)} aria-pressed={selected===periodKey(row)} onClick={()=>setSelected(periodKey(row))}>
+            aria-label={labelFor(row)+" "+display(row,metric)} aria-pressed={selected===periodKey(row)} onClick={()=>togglePeriod(row)}>
             <span>{labelFor(row)}</span><strong>{display(row,metric)}</strong>{row.reason&&<small>{reason(row)}</small>}</button>)}
         </div>}
         {view==="bar"&&<div className={styles.bars}>
           {visibleRows.map(row=>{const value=metricValue(row,metric),num=Number(value??0);
-            return <button type="button" key={periodKey(row)} className={styles.barRow} aria-label={labelFor(row)+" "+display(row,metric)} aria-pressed={selected===periodKey(row)} onClick={()=>setSelected(periodKey(row))}>
+            return <button type="button" key={periodKey(row)} className={styles.barRow} aria-label={labelFor(row)+" "+display(row,metric)} aria-pressed={selected===periodKey(row)} onClick={()=>togglePeriod(row)}>
               <span>{labelFor(row)}</span><span className={styles.barTrack}><i className={styles.barZero}/><i className={num<0?styles.barLoss:styles.barGain} style={{width:(Math.abs(num)/maxBar*50)+"%",left:num<0?(50-Math.abs(num)/maxBar*50)+"%":"50%"}}/></span>
               <strong className={tone(value)}>{display(row,metric)}{row.reason&&<small>{reason(row)}</small>}</strong></button>;})}
         </div>}
