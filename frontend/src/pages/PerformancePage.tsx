@@ -1,7 +1,7 @@
 import { AnimatedValue } from "../components/AnimatedValue/AnimatedValue";
 import { SelectionPill } from "../components/SelectionPill";
 import { InlineExplanation } from "../components/InlineExplanation/InlineExplanation";
-import { ChevronLeft, ChevronRight, CalendarDays, BarChart3 } from "lucide-react";
+import { ChevronLeft, ChevronRight, CalendarDays, BarChart3, Target } from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { PnlPage } from "./PnlPage";
@@ -11,6 +11,7 @@ import { shanghaiDate } from "../features/snapshots/dateTime";
 import { usePerformance, type Range, type PerformancePeriod } from "../features/performance/api";
 import styles from "./PerformancePage.module.css";
 import { ContributionTreemap } from "../features/performance/ContributionTreemap";
+import { TargetBenchmark } from "../features/performance/TargetBenchmark";
 
 type Preset = "当日"|"本月"|"近三月"|"本年"|"全部"|"自定义";
 type Grain = "日收益"|"月收益"|"年收益"|"阶段收益";
@@ -101,11 +102,13 @@ function Coverage({row}:{row:PerformancePeriod|undefined}) {
 export function PerformancePage() {
   const today=shanghaiDate();
   const [searchParams,setSearchParams]=useSearchParams();
-  const holdingsView=searchParams.get("tab")==="holdings";
-  function showHoldings(next:boolean) {
-    if(next===holdingsView) return;
+  const activeTab=searchParams.get("tab");
+  const holdingsView=activeTab==="holdings";
+  const benchmarkView=activeTab==="benchmark";
+  function showAnalysis(next:"holdings"|"benchmark"|null) {
+    if(next===activeTab) return;
     const params=new URLSearchParams(searchParams);
-    if(next) params.set("tab","holdings"); else params.delete("tab");
+    if(next) params.set("tab",next); else params.delete("tab");
     setSearchParams(params,{preventScrollReset:true});
   }
   const [preset,setPreset]=useState<Preset>("本月");
@@ -208,16 +211,17 @@ export function PerformancePage() {
       <h2 id="performance-title">收益分析</h2><p>已投资资产 · 持仓账面盈亏 · 人民币参考计价</p></div>
       <div className={styles.asof}>快照更新 <strong>{allReport?.latest_snapshot_date??report?.latest_snapshot_date??"—"}</strong></div></header>
     <div className={styles.metrics} aria-label="收益概览">
-      {totalCards.map(card=><button className={styles.metricCard} type="button" key={card.label} onClick={()=>{showHoldings(false);choosePreset(card.preset);}}>
+      {totalCards.map(card=><button className={styles.metricCard} type="button" key={card.label} onClick={()=>{showAnalysis(null);choosePreset(card.preset);}}>
         <span>{card.label}收益</span><strong className={tone(metricValue(card.row,"amount"))}><AnimatedValue text={display(card.row,"amount")}/></strong>
         <small>{display(card.row,"rate")} {card.label==="累计"?"· "+currentStatus:card.row?.reason?"· "+periodStatus(card.row):""}</small>
       </button>)}
     </div>
     <div className={styles.analysisTabs} role="group" aria-label="收益分析视图">
-      <button type="button" aria-pressed={!holdingsView} onClick={()=>showHoldings(false)}>{!holdingsView&&<SelectionPill id="analysis-view" className={styles.selectionPill}/>}<CalendarDays size={16} aria-hidden="true"/>收益日历</button>
-      <button type="button" aria-pressed={holdingsView} onClick={()=>showHoldings(true)}>{holdingsView&&<SelectionPill id="analysis-view" className={styles.selectionPill}/>}<BarChart3 size={16} aria-hidden="true"/>持仓盈亏</button>
+      <button type="button" aria-pressed={!holdingsView&&!benchmarkView} onClick={()=>showAnalysis(null)}>{!holdingsView&&!benchmarkView&&<SelectionPill id="analysis-view" className={styles.selectionPill}/>}<CalendarDays size={16} aria-hidden="true"/>收益日历</button>
+      <button type="button" aria-pressed={holdingsView} onClick={()=>showAnalysis("holdings")}>{holdingsView&&<SelectionPill id="analysis-view" className={styles.selectionPill}/>}<BarChart3 size={16} aria-hidden="true"/>持仓盈亏</button>
+      <button type="button" aria-pressed={benchmarkView} onClick={()=>showAnalysis("benchmark")}>{benchmarkView&&<SelectionPill id="analysis-view" className={styles.selectionPill}/>}<Target size={16} aria-hidden="true"/>目标基准</button>
     </div>
-    {holdingsView?<PnlPage/>:<>
+    {benchmarkView?<TargetBenchmark/>:holdingsView?<PnlPage/>:<>
     <section className={styles.panel} aria-label="收益图表">
       <div className={styles.controls}><div className={styles.segmented} role="group" aria-label="日期区间">{presets.map(p=><button type="button" key={p} aria-pressed={preset===p} onClick={()=>choosePreset(p)}>{preset===p&&<SelectionPill id="analysis-preset" className={styles.selectionPill}/>}<span>{p}</span></button>)}</div>
       <div className={styles.segmented} role="group" aria-label="收益显示单位"><button type="button" aria-pressed={metric==="amount"} onClick={()=>setMetric("amount")}>{metric==="amount"&&<SelectionPill id="analysis-unit" className={styles.selectionPill}/>}金额</button><button type="button" aria-pressed={metric==="rate"} onClick={()=>setMetric("rate")}>{metric==="rate"&&<SelectionPill id="analysis-unit" className={styles.selectionPill}/>}收益率</button></div></div>

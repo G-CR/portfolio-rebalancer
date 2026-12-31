@@ -648,3 +648,60 @@ async def test_legacy_stale_snapshots_preserved_but_never_enter_month_return(api
     assert Decimal(data["summary"]["pnl"])==Decimal("108") and data["summary"]["reason"]=="opening_snapshot_partial"
     assert not data["summary"]["complete"] and data["summary"]["coverage_from"]=="2026-12-04" and data["summary"]["coverage_to"]=="2026-12-07"
     assert await raw()==before
+
+
+async def test_target_benchmark_real_snapshot_and_trade_rows_excludes_closed_holding(api_client,db_session,monkeypatch):
+    from uuid import UUID
+    from app.db.models import Holding, CostAdjustment
+    from app.services import target_benchmark as svc
+    shanghai=ZoneInfo("Asia/Shanghai")
+    class Clock(datetime):
+        @classmethod
+        def now(cls,tz=None): return datetime(2026,12,22,8,tzinfo=shanghai).astimezone(tz)
+    monkeypatch.setattr(svc,"datetime",Clock)
+    seeded=await _seed_complete_portfolio(api_client,db_session)
+    active=await db_session.get(Holding,UUID(seeded["holding"]["id"]))
+    other_response=await api_client.post("/api/holdings",json=_holding_payload(seeded["asset_class"]["id"],symbol="QQQ",account_name="other"))
+    assert other_response.status_code==201
+    await db_session.refresh(active)
+    retired=await db_session.get(Holding,UUID(other_response.json()["id"]))
+    first=datetime(2026,12,18,16,tzinfo=shanghai)
+    second=datetime(2026,12,21,16,tzinfo=shanghai)
+    for symbol in ("SPY","QQQ"):
+        db_session.add(MarketData(data_type="price",symbol=symbol,source="test-provider",value=Decimal("100"),market_time=first,fetched_at=first,status="valid"))
+    db_session.add(MarketData(data_type="fx",symbol="USD/CNY",source="test-provider",value=Decimal("7.2"),market_time=first,fetched_at=first,status="valid"))
+    await db_session.flush()
+    assert await create_daily_snapshot_if_complete(db_session,now=first)
+    await db_session.commit()
+    trade=second-timedelta(hours=1)
+    active.quantity=Decimal(4)
+    active.average_cost_price=Decimal("92.5")
+    retired.quantity=Decimal(0)
+    retired.is_active=False
+    retired.is_rebalance_preferred=False
+    db_session.add_all([
+        CostAdjustment(holding_id=active.id,operation_type="PURCHASE",before_quantity=Decimal(3),after_quantity=Decimal(4),
+            before_average_cost_price=Decimal(90),after_average_cost_price=Decimal("92.5"),
+            input_summary={"quantity":"1","price":"100","resolved_fee_cny":"0","fee_conversion_fx":"7.2","trade_date":"2026-12-21"},created_at=trade),
+        CostAdjustment(holding_id=retired.id,operation_type="SELL",before_quantity=Decimal(3),after_quantity=Decimal(0),
+            before_average_cost_price=Decimal(90),after_average_cost_price=Decimal(0),
+            input_summary={"quantity":"3"},created_at=trade),
+        MarketData(data_type="price",symbol="SPY",source="test-provider",value=Decimal("110"),market_time=second,fetched_at=second,status="valid"),
+    ])
+    await db_session.flush()
+    assert await create_daily_snapshot_if_complete(db_session,now=second)
+    await db_session.commit()
+    before=(await db_session.execute(select(Snapshot.id,Snapshot.captured_at).order_by(Snapshot.captured_at))).all()
+    response=await api_client.get("/api/performance/benchmark",params={"annual_rate":"0.06"})
+    assert response.status_code==200, response.text
+    result=response.json()
+    assert result["coverage_from"]=="2026-12-18" and result["coverage_to"]=="2026-12-21"
+    assert result["partial_reason"] is None and result["record_date_fallback_count"]==0
+    assert Decimal(result["initial_market_value"])==Decimal(2160)
+    last=result["points"][-1]
+    assert Decimal(last["market_value"])==Decimal(3168)
+    assert Decimal(last["net_contribution"])==Decimal(720)
+    assert Decimal(last["actual_pnl"])==Decimal(288)
+    expected=Decimal(2160)*(Decimal("1.06")**(Decimal(3)/365)-1)
+    assert Decimal(last["benchmark_pnl"]).quantize(Decimal(".01"))==expected.quantize(Decimal(".01"))
+    assert (await db_session.execute(select(Snapshot.id,Snapshot.captured_at).order_by(Snapshot.captured_at))).all()==before

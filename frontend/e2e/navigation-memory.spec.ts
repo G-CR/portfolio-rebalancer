@@ -11,6 +11,7 @@ test("mobile remembers the last menu on reopening but honors explicit navigation
   await page.getByRole("button",{name:"打开导航"}).click();
   await page.getByRole("link",{name:"收益分析"}).click();
   await expect(page).toHaveURL(/\/performance$/);
+  await expect.poll(()=>page.evaluate(key=>localStorage.getItem(key),storageKey)).toBe("/performance");
   await page.goto("/");
   await expect(page).toHaveURL(/\/performance$/);
   await page.getByRole("button",{name:"打开导航"}).click();
@@ -25,6 +26,7 @@ test("mobile remembers the last menu on reopening but honors explicit navigation
   await page.getByRole("link",{name:"总览"}).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading",{name:"总览",exact:true})).toBeVisible();
+  await expect.poll(()=>page.evaluate(key=>localStorage.getItem(key),storageKey)).toBe("/");
   await page.reload();
   await expect(page.getByRole("heading",{name:"总览",exact:true})).toBeVisible();
 });

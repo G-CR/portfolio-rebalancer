@@ -1,0 +1,30 @@
+.heading {display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.heading h3 {margin:0;font-size:19px}
+.heading p,.note,.coverage {margin:0;font-size:12px;line-height:1.5;color:var(--theme-muted,var(--color-muted))}
+.heading p {margin-top:4px}
+.targetInput {display:grid;grid-template-columns:minmax(0,100px) auto;gap:6px 8px;align-items:center}
+.targetInput label {grid-column:1/-1;font-size:12px;color:var(--theme-muted,var(--color-muted))}
+.targetInput input {min-width:0;width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--color-rule);border-radius:10px;background:var(--glass-recess);color:var(--color-ink);font:inherit;font-variant-numeric:tabular-nums}
+.targetInput button {min-height:38px;padding:0 14px;border:var(--glass-rim);border-radius:100px;box-shadow:var(--glass-control);background:var(--glass-lens);color:var(--theme-actual,var(--color-actual));cursor:pointer;font-size:12px}
+.error {margin:0;color:var(--color-gain);font-size:12px}
+.metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;border-block:1px solid var(--color-rule);padding:14px 0}
+.metrics>div {display:grid;gap:6px;min-width:0}
+.metrics span,.capital span {color:var(--theme-muted,var(--color-muted));font-size:12px}
+.metrics strong {font-family:var(--font-data);font-size:clamp(17px,2.4vw,26px);overflow-wrap:anywhere;font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+.gain {color:var(--color-gain,var(--theme-fx,#b42318))}
+.loss {color:var(--color-loss,#087443)}
+.neutral {color:var(--color-ink)}
+.legend,.capital {display:flex;gap:12px 20px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--color-muted)}
+.legend span {display:inline-flex;gap:7px;align-items:center}
+.legend i {width:24px;border-top:3px solid var(--theme-actual,#007aff)}
+.legend i.targetLine {border-top:2px dashed var(--color-muted)}
+.chart {height:320px;min-width:0;width:100%}
+.capital {padding-top:10px;border-top:1px solid var(--color-rule);justify-content:space-between}
+.capital b {color:var(--color-ink);font-family:var(--font-data);font-weight:600;overflow-wrap:anywhere}
+@media(max-width:760px) {
+ .metrics {gap:7px}
+ .metrics span,.capital span {font-size:11px}
+ .metrics strong {font-size:clamp(13px,4.2vw,20px)}
+ .chart {height:260px}
+ .targetInput input {font-size:16px}
+}

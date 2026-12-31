@@ -115,7 +115,7 @@ test("unified analysis keeps holdings and the calendar available under one navig
   await page.goto("/analysis");
   await expect(page).toHaveURL(/\/performance\?tab=holdings$/);
   await expect(page.getByRole("heading",{name:"持仓明细"})).toBeVisible();
-  await expect(page.getByRole("button",{name:/累计收益/})).toContainText("−385.50");
+  await expect(page.getByRole("button",{name:/^累计收益/})).toContainText("−385.50");
   await expect(page.getByRole("columnheader",{name:"当前价（原币）"})).toBeVisible();
   expect(await page.getByRole("columnheader",{name:"浮动盈亏"}).evaluate(el=>el.getBoundingClientRect().right <= innerWidth)).toBe(true);
   await expect(page.getByRole("region",{name:"收益图表"})).toHaveCount(0);
@@ -280,4 +280,41 @@ test.describe("touch period toggle",()=>{
       await expect(contribution).toContainText("VOO");
     }
   });
+});
+
+test("target benchmark supports mobile and desktop, editable target, and independent book P&L",async({page},testInfo)=>{
+  await page.clock.install({time:new Date("2026-12-29T07:00:00Z")});
+  await seedPortfolio(page);
+  await page.route("**/api/performance**",route=>route.fulfill({json:{...report,summary:cumulativeReport}}));
+  const points=[
+    {day:"2026-10-15",actual_pnl:"0",benchmark_pnl:"0",excess_pnl:"0",market_value:"107000",benchmark_value:"107000",net_contribution:"0",provisional:false},
+    {day:"2026-11-15",actual_pnl:"-1024",benchmark_pnl:"529",excess_pnl:"-1553",market_value:"115976",benchmark_value:"117529",net_contribution:"10000",provisional:false},
+    {day:"2026-12-29",actual_pnl:"-3189.16",benchmark_pnl:"1462.05",excess_pnl:"-4651.21",market_value:"132997.55",benchmark_value:"137648.76",net_contribution:"28668.99",provisional:true},
+  ];
+  await page.route("**/api/performance/benchmark?*",route=>{
+    const rate=new URL(route.request().url()).searchParams.get("annual_rate");
+    return route.fulfill({json:{annual_rate:rate,coverage_from:"2026-10-15",coverage_to:"2026-12-29",first_observation_date:"2026-08-17",initial_market_value:"107000",partial_reason:"quantity_mismatch",record_date_fallback_count:8,points}});
+  });
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/performance");
+  await page.getByRole("button",{name:"目标基准"}).click();
+  const panel=page.getByRole("region",{name:"目标收益基准"});
+  await expect(panel).toContainText("−4,651.21");
+  await expect(panel).toContainText("2026-10-15 至 2026-12-29");
+  await expect(panel.getByRole("img",{name:"实际收益与目标收益基准曲线"}).locator("svg.recharts-surface")).toBeVisible();
+  for(const width of [390,320,1440]){
+    await page.setViewportSize({width,height:900});
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.screenshot({path:testInfo.outputPath("target-benchmark-mobile.png"),fullPage:true,animations:"disabled"});
+  const requested=page.waitForResponse(r=>r.url().includes("/benchmark?annual_rate=0.085"));
+  await panel.getByLabel("目标年化（%）").fill("8.5");
+  await panel.getByRole("button",{name:"应用目标"}).click();
+  expect((await requested).status()).toBe(200);
+  await page.reload();
+  await expect(panel.getByLabel("目标年化（%）")).toHaveValue("8.5");
+  await page.getByRole("button",{name:/累计收益/}).click();
+  await expect(page.getByRole("button",{name:"收益日历"})).toHaveAttribute("aria-pressed","true");
+  await expect(page.getByRole("button",{name:/^累计收益/})).toContainText("−385.50");
 });

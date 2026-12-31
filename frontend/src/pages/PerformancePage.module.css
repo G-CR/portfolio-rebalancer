@@ -12,7 +12,7 @@
 .page button:focus-visible,.page input:focus-visible{outline:2px solid var(--theme-actual,#007aff);outline-offset:2px}
 @media(max-width:760px){.page{gap:12px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.metricCard{padding:11px}.panel{padding:12px;border-radius:14px;gap:12px}.calendar{gap:3px}.day,.inactiveCell{min-height:55px;padding:5px 3px;border-radius:6px}.day strong{font-size:10px}.day span,.inactiveCell span{font-size:10px}.segmented button,.grains button{padding:6px 8px;font-size:11px}.month{font-size:12px}.summary strong{font-size:22px}.heading{align-items:flex-start}.asof{font-size:10px}.heading p{font-size:11px}}
 
-.analysisTabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--theme-soft-surface,#f0f1f3);border:1px solid var(--line);border-radius:12px;padding:4px;width:min(420px,100%);box-sizing:border-box}
+.analysisTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--theme-soft-surface,#f0f1f3);border:1px solid var(--line);border-radius:12px;padding:4px;width:min(540px,100%);box-sizing:border-box}
 .analysisTabs button{display:flex;justify-content:center;align-items:center;gap:7px;min-height:40px;border:0;border-radius:8px;background:transparent;color:var(--theme-muted,#5c6068);font:inherit;font-size:13px;cursor:pointer}
 .analysisTabs button[aria-pressed=true]{background:var(--theme-surface,#fff);color:var(--theme-ink,#1d1d1f);box-shadow:0 1px 4px #00000012;font-weight:650}
 
@@ -54,3 +54,5 @@
 /* Signed extrema remain distinct from ordinary positive and negative days in both themes. */
 .day[data-extreme="gain"] {background:#a91d35;color:#fff}
 .day[data-extreme="loss"] {background:#075a3e;color:#fff}
+
+@media(max-width:380px){.analysisTabs button{font-size:11px;gap:4px;padding-inline:4px}.analysisTabs button svg{width:14px;height:14px;flex-shrink:0}}
