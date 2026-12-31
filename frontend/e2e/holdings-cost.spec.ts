@@ -93,6 +93,30 @@ test("mobile details retain the action menu entry", async ({ page }) => {
   await expect(page.getByRole("button", { name: "更多 SPY 操作" })).toBeVisible();
 });
 
+
+test("mobile purchase amount is calculated and can be corrected", async ({ page }) => {
+  await seedPortfolio(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/holdings");
+  await page.getByRole("button", { name: "查看 SPY 持仓详情" }).click();
+  await page.getByRole("button", { name: "追加买入 SPY" }).click();
+  const drawer = page.getByRole("dialog", { name: "追加买入 SPY" });
+  await drawer.getByRole("textbox", { name: "新增份额" }).fill("1000");
+  await drawer.getByRole("textbox", { name: "成交价" }).fill("1.087");
+  const amount = drawer.getByRole("textbox", { name: "实际成交总额（不含费用）" });
+  await expect(amount).toHaveValue("1087.00");
+  await expect(amount).not.toBeEditable();
+  const manual = drawer.getByRole("checkbox", { name: "手动修正成交总额" });
+  await manual.check();
+  await expect(amount).toBeEditable();
+  await amount.fill("1087.01");
+  await expect(amount).toHaveValue("1087.01");
+  await manual.uncheck();
+  await expect(amount).toHaveValue("1087.00");
+  await expect(amount).not.toBeEditable();
+  await amount.scrollIntoViewIfNeeded();
+  await expect(amount).toBeInViewport({ ratio: 1 });
+});
 test("replacement fixture rejects an unknown exact source id", async ({ page }) => {
   await seedPortfolio(page);
   await page.goto("/holdings");

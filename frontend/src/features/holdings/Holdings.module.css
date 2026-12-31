@@ -15,6 +15,7 @@
 .tabs { display: grid; grid-template-columns: 1fr 1fr; padding: 2px; border: 1px solid var(--color-rule); background: var(--color-ground); }
 .tabs button { border: 0; border-radius: 1px; background: transparent; color: var(--color-muted); cursor: pointer; }
 .tabs button[aria-selected="true"] { background: var(--color-surface); color: var(--color-ink); box-shadow: 0 0 0 1px var(--color-rule); font-weight: 650; }
+.tradeAmount { display: grid; min-width: 0; gap: var(--space-2); }
 .checkboxRow { display: flex; align-items: center; gap: var(--space-2); font-size: 12px; }
 .checkboxRow input { accent-color: var(--color-actual); }
 .previewButton, .primaryButton, .secondaryButton { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 38px; padding: 0 var(--space-4); border-radius: 2px; cursor: pointer; }

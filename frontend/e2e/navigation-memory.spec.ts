@@ -18,6 +18,7 @@ test("mobile remembers the last menu on reopening but honors explicit navigation
   await page.getByRole("button",{name:"关闭导航"}).click();
   await page.goto("/history");
   await expect(page).toHaveURL(/\/history$/);
+  await expect.poll(() => page.evaluate(key => localStorage.getItem(key), storageKey)).toBe("/history");
   await page.goto("/");
   await expect(page).toHaveURL(/\/history$/);
   await page.getByRole("button",{name:"打开导航"}).click();
@@ -48,6 +49,8 @@ test("root opens remembered category only after login; deep links retain the que
   await expect(page).toHaveURL(/\/holdings$/);
   await page.goto("/performance?tab=holdings");
   await expect(page).toHaveURL(/\/performance\?tab=holdings$/);
+  // The URL is committed before authentication and the React route effect finish.
+  await expect.poll(() => page.evaluate(key => localStorage.getItem(key), storageKey)).toBe("/performance");
   await page.goto("/");
   await expect(page).toHaveURL(/\/performance$/);
 });

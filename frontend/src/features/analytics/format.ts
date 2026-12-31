@@ -41,6 +41,18 @@ export function sumDecimalStrings(values: readonly string[]): string {
   return scale ? `${sign}${magnitude.slice(0, -scale)}.${magnitude.slice(-scale)}` : `${sign}${magnitude}`;
 }
 
+/** Exact positive decimal product for display only; the server remains the calculation authority. */
+export function multiplyPositiveDecimalStrings(left: string, right: string): string {
+  const a = parseDecimal(left);
+  const b = parseDecimal(right);
+  if (!a || !b || a.negative || b.negative || a.coefficient === 0n || b.coefficient === 0n) return "";
+  const scale = a.scale + b.scale;
+  const magnitude = (a.coefficient * b.coefficient).toString().padStart(scale + 1, "0");
+  const integer = scale ? magnitude.slice(0, -scale) : magnitude;
+  const fraction = scale ? magnitude.slice(-scale).replace(/0+$/, "") : "";
+  return `${integer}.${fraction.padEnd(2, "0")}`;
+}
+
 function roundedCoefficient(value: ParsedDecimal, digits: number, decimalShift = 0) {
   const exponent = digits + decimalShift - value.scale;
   if (exponent >= 0) return value.coefficient * (10n ** BigInt(exponent));

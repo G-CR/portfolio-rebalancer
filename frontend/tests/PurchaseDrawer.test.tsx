@@ -52,6 +52,71 @@ async function fillTransaction(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("PurchaseDrawer", () => {
+  it("displays the exact automatic amount without sending an override, and updates on quantity or price edits", async () => {
+    const user = userEvent.setup();
+    const bodies: Record<string, unknown>[] = [];
+    renderWithProviders(<PurchaseDrawer holding={holdingFixture} open onClose={() => undefined} />, { handlers: [
+      http.get(`/api/cost-adjustments/${holdingFixture.id}`, () => HttpResponse.json(context)),
+      http.post(`/api/cost-adjustments/${holdingFixture.id}/preview-purchase`, async ({request}) => {
+        bodies.push(await request.json() as Record<string, unknown>);
+        return HttpResponse.json(preview);
+      }),
+    ] });
+    const qty = screen.getByRole("textbox", { name: "新增份额" });
+    const price = screen.getByRole("textbox", { name: "成交价" });
+    const amount = screen.getByRole("textbox", { name: "实际成交总额（不含费用）" });
+    expect(amount).toHaveAttribute("readonly");
+    expect(amount).toHaveValue("");
+    await user.type(qty, "0.1");
+    await user.type(price, "0.2");
+    expect(amount).toHaveValue("0.02");
+    await user.clear(qty);
+    await user.type(qty, "123.4567");
+    await user.clear(price);
+    await user.type(price, "1.087");
+    expect(amount).toHaveValue("134.1974329");
+    await user.type(screen.getByRole("textbox",{name:"券商最新平均成本价"}),"620.123");
+    await waitFor(() => expect(bodies.at(-1)).toMatchObject({quantity:"123.4567",price:"1.087",actual_trade_amount:null}));
+    await user.clear(price);
+    expect(amount).toHaveValue("");
+  }, 15_000);
+
+  it("permits an explicit override and clears it when returning to auto or changing the trade", async () => {
+    const user = userEvent.setup();
+    const bodies: Record<string, unknown>[] = [];
+    renderWithProviders(<PurchaseDrawer holding={holdingFixture} open onClose={() => undefined} />, { handlers: [
+      http.get(`/api/cost-adjustments/${holdingFixture.id}`, () => HttpResponse.json(context)),
+      http.post(`/api/cost-adjustments/${holdingFixture.id}/preview-purchase`, async ({request}) => {
+        bodies.push(await request.json() as Record<string, unknown>);
+        return HttpResponse.json(preview);
+      }),
+    ] });
+    const qty = screen.getByRole("textbox",{name:"新增份额"});
+    await user.type(qty,"5");
+    await user.type(screen.getByRole("textbox",{name:"成交价"}),"10.12");
+    await user.type(screen.getByRole("textbox",{name:"券商最新平均成本价"}),"620.123");
+    const amount = screen.getByRole("textbox",{name:"实际成交总额（不含费用）"});
+    const manual = screen.getByRole("checkbox",{name:"手动修正成交总额"});
+    expect(amount).toHaveValue("50.60");
+    await user.click(manual);
+    expect(amount).not.toHaveAttribute("readonly");
+    await user.clear(amount);
+    expect(screen.getByRole("button",{name:"更新 SPY 持仓"})).toBeDisabled();
+    await user.type(amount,"50.61");
+    await waitFor(() => expect(bodies.at(-1)).toMatchObject({actual_trade_amount:"50.61"}));
+    await user.click(manual);
+    expect(amount).toHaveValue("50.60");
+    await waitFor(() => expect(bodies.at(-1)).toMatchObject({actual_trade_amount:null}));
+    await user.click(manual);
+    await user.clear(amount);
+    await user.type(amount,"50.62");
+    await user.clear(qty);
+    await user.type(qty,"6");
+    expect(manual).not.toBeChecked();
+    expect(amount).toHaveValue("60.72");
+    await waitFor(() => expect(bodies.at(-1)).toMatchObject({quantity:"6",actual_trade_amount:null}));
+  }, 15_000);
+
   it("loads per-holding defaults, uses actual fees, and preserves decimal strings", async () => {
     const user = userEvent.setup();
     const previewBodies: unknown[] = [];
