@@ -27,6 +27,8 @@ const reasons:Record<string,string>={
   no_interval:"需要两个估值时点",current_holdings_unavailable:"当前持仓数据待补齐",
   initial_baseline:"首年零基准",snapshot_gap:"跨日快照变动",
   market_closed:"休市",non_trading_adjustment:"含非交易日账面调整",
+  market_not_open:"待开盘",
+  pending_daily_snapshot:"待日结估算",pending_premarket_valuation:"含待归属的盘前估值变动",
   pending_weekday_adjustment:"含待顺延的周末调整",
 };
 
@@ -38,6 +40,7 @@ function metricValue(row:PerformancePeriod|undefined, metric:Metric) {
 }
 function display(row:PerformancePeriod|undefined, metric:Metric, short=false) {
   const v=metricValue(row,metric);
+  if(v==null && row?.reason==="market_not_open") return "待开盘";
   if(v==null && row?.reason==="market_closed") return "休市";
   return v == null ? "—" : metric === "amount" ? formatSignedAmount(v,short?0:2) : formatSignedPercent(v,2);
 }
@@ -117,7 +120,7 @@ export function PerformancePage() {
   // separate portfolio query or the previous historical partial subtotal.
   const currentRow=allReport?.summary;
   const currentStatus=all.isPending?"当前持仓加载中":currentRow?.pnl==null?
-    reason(currentRow):currentRow.reason==="pending_weekday_adjustment"?reason(currentRow):"当前持仓 · 不含已卖出";
+    reason(currentRow):["pending_weekday_adjustment","pending_premarket_valuation","pending_daily_snapshot"].includes(currentRow.reason??"")?reason(currentRow):"当前持仓 · 不含已卖出";
   const totalCards = [
     {label:"今日",preset:"当日" as const,row:allReport?.days.find(d=>d.date_from===today)},
     {label:"本月",preset:"本月" as const,row:allReport?.months.find(d=>d.date_from.slice(0,7)===today.slice(0,7))},
@@ -232,7 +235,7 @@ export function PerformancePage() {
             return <button type="button" key={day} aria-label={day+" "+display(row,metric)+(row?.reason?" "+reason(row):value==null?" "+reason(row):"")+extremeLabel}
               aria-pressed={!!row&&selected===periodKey(row)} data-extreme={extreme} className={styles.day+" "+tone(value)}
               onClick={()=>setSelected(row?periodKey(row):null)}><span>{day===today?"今":Number(day.slice(-2))}</span><strong>{display(row,metric,true)}</strong>
-              {row&&!row.complete&&value!=null&&<small>{row.reason==="initial_baseline"?"初始":row.reason==="snapshot_gap"?"跨日":row.reason==="non_trading_adjustment"?"调整":"估值"}</small>}</button>;
+              {row&&!row.complete&&value!=null&&<small>{row.reason==="pending_daily_snapshot"?"待日结":row.reason==="initial_baseline"?"初始":row.reason==="snapshot_gap"?"跨日":row.reason==="non_trading_adjustment"?"调整":"估值"}</small>}</button>;
           })}</div>}
         {view==="calendar"&&grain!=="日收益"&&<div className={styles.periodGrid}>
           {visibleRows.map(row=><button type="button" key={periodKey(row)} className={styles.periodCell+" "+tone(metricValue(row,metric))}

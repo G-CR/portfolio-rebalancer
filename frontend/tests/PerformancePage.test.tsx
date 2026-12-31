@@ -218,3 +218,21 @@ it("keeps actual cumulative value visible while a weekend adjustment awaits attr
   await waitFor(()=>expect(cumulative).toHaveTextContent("+45.00"));
   expect(cumulative).toHaveTextContent("含待顺延的周末调整");
 });
+
+it("distinguishes provisional prior-day values from a pending premarket cumulative change",async()=>{
+  const estimate=row(today,today,"15","0.015","pending_daily_snapshot");
+  const pending=row(year,today,"35","0.035","pending_premarket_valuation");
+  renderWithProviders(<PerformancePage/>,{handlers:[http.get("/api/performance",()=>HttpResponse.json({...report,days:[estimate],summary:pending}))]});
+  const cumulative=await screen.findByRole("button",{name:/\u7d2f\u8ba1\u6536\u76ca/});
+  await waitFor(()=>expect(cumulative).toHaveTextContent("+35.00"));
+  expect(cumulative).toHaveTextContent("\u542b\u5f85\u5f52\u5c5e\u7684\u76d8\u524d\u4f30\u503c\u53d8\u52a8");
+  const cell=await screen.findByRole("button",{name:new RegExp(today)});
+  expect(cell).toHaveTextContent("\u5f85\u65e5\u7ed3");
+});
+
+it("shows pre-open dates as awaiting the session instead of missing data",async()=>{
+  const waiting=row(today,today,null,null,"market_not_open");
+  renderWithProviders(<PerformancePage/>,{handlers:[http.get("/api/performance",()=>HttpResponse.json({...report,days:[waiting]}))]});
+  const cell=await screen.findByRole("button",{name:new RegExp(today)});
+  expect(cell).toHaveTextContent("待开盘");
+});

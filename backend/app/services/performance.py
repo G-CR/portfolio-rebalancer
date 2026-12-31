@@ -4,7 +4,7 @@ uses only observed account book P&L and requires no historical sale proceeds.
 """
 from bisect import bisect_left
 from dataclasses import replace
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation, localcontext
 from hashlib import sha256
 from zoneinfo import ZoneInfo
@@ -16,7 +16,7 @@ from sqlalchemy.orm import selectinload
 from app.core.config import get_settings
 from app.db.models import CostAdjustment, Holding, Snapshot
 from app.domain.performance import Flow, Point, Position
-from app.domain.book_performance import BookPoint, BookPosition, build_book_report, normalize_weekday_observations, defer_weekend_adjustments
+from app.domain.book_performance import BookPoint, BookPosition, build_book_report, normalize_weekday_observations, defer_weekend_adjustments, merge_preopen_live, previous_weekday
 from app.services.analytics import get_portfolio_analytics
 from app.schemas.performance import PerformanceResponse
 from app.services.errors import ServiceError
@@ -166,7 +166,7 @@ async def live_book_point(session: AsyncSession, today: date) -> BookPoint:
 
 
 async def get_performance(session: AsyncSession, from_date: date | None = None,
-                          to_date: date | None = None) -> PerformanceResponse:
+                          to_date: date | None = None, *, allow_provisional: bool = True) -> PerformanceResponse:
     now = datetime.now(ZoneInfo(get_settings().timezone))
     today = now.date()
     end = to_date or today
@@ -187,27 +187,48 @@ async def get_performance(session: AsyncSession, from_date: date | None = None,
     snapshots = list(await session.scalars(select(Snapshot).options(selectinload(Snapshot.items)).where(
         *base_filter).order_by(Snapshot.local_date)))
     observations = [(s.captured_at, snapshot_book_point(s)) for s in snapshots]
+    previous_day = previous_weekday(today)
+    closed_window = today.weekday()>=5 or now.time()<time(9,30)
     current = None
-    if end == today:
-        current = await live_book_point(session, today)
-        # Retain the morning capture as a separate observation of yesterday.
-        observations.append((now, current))
-    normalized = normalize_weekday_observations(observations)
+    frozen_live = False
+    if closed_window:
+        # Historical snapshots retain their weekday attribution rules. Track
+        # successful saved observations attributed to an earlier day.
+        finalized_days: set[date] = set()
+        normalized = normalize_weekday_observations(observations, finalized_days=finalized_days)
+        finalized = previous_day in finalized_days and any(
+            p.day==previous_day and p.valid for p in normalized)
+        provisional_slice = (allow_provisional and previous_day<=end<today and not finalized
+                             and any(p.valid and p.day<=previous_day for p in normalized))
+        if end==today or provisional_slice:
+            current = await live_book_point(session,today)
+            normalized, frozen_live = merge_preopen_live(normalized,current,previous_day,finalized)
+    else:
+        if end==today:
+            current = await live_book_point(session,today)
+            observations.append((now,current))
+        normalized = normalize_weekday_observations(observations)
     raw_points = [point for point in normalized if point.day <= end]
     projected = defer_weekend_adjustments(normalized)
     points = [point for point in projected if point.day <= end]
     effective_first = min((point.day for point in raw_points), default=None)
     # A failed current read must not be masked by a known but partial
     # weekend adjustment projected onto today's date.
-    if current is not None and not current.valid and today.weekday()<5:
+    if end==today and current is not None and not current.valid and today.weekday()<5:
         points=[point for point in points if point.day!=today]+[current]
+    elif (end==today and closed_window and today.weekday()<5 and current is not None
+          and current.valid and not any(p.day==today and p.valid for p in points)):
+        # No new session yet is not a missing-data error. Real pre-open
+        # edits (including deferred weekend edits) still have an observation.
+        points=[point for point in points if point.day!=today]+[
+            BookPoint(today,(),valid=False,quality="market_not_open")]
     if from_date is None:
         floor = end - timedelta(days=MAX_DAYS - 1)
         start = min(max(floor, effective_first), end) if effective_first else end
     else:
         start = from_date
     report = build_book_report(points, effective_first, start, end,
-                               require_end=(current is not None and not current.valid),
+                               require_end=(end==today and current is not None and not current.valid),
                                cumulative=(from_date is None), weekdays_only=True)
     # On the weekend itself the cumulative card remains the actual current
     # holding book P&L. The calendar/month/year allocation waits until Monday,
@@ -217,4 +238,15 @@ async def get_performance(session: AsyncSession, from_date: date | None = None,
     if pending:
         actual = build_book_report(raw_points,effective_first,start,end,cumulative=True,weekdays_only=True)
         report = replace(report,summary=replace(actual.summary,complete=False,reason="pending_weekday_adjustment"))
+    if from_date is None and end==today and frozen_live and current is not None and current.valid:
+        # Use the actual holding book P&L for the cumulative card, without
+        # reopening yesterday or adding a pre-open calendar entry. Any
+        # quote/FX movement after the close belongs to the next session.
+        actual=build_book_report([p for p in points if p.day!=today]+[current],
+                                 effective_first,start,end,cumulative=True,weekdays_only=True)
+        last=next((p for p in reversed(points) if p.valid),None)
+        changed=last is not None and {p.holding_id:(p.pnl,p.cost) for p in last.positions} != {
+            p.holding_id:(p.pnl,p.cost) for p in current.positions}
+        summary=replace(actual.summary,complete=False,reason="pending_premarket_valuation") if changed else actual.summary
+        report=replace(report,summary=summary)
     return PerformanceResponse.from_report(report, first, latest)

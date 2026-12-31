@@ -35,6 +35,7 @@ class BookPoint:
     valid: bool=True
     quality: str | None=None
     outside_session: bool=False
+    provisional: bool=False
 
 
 def previous_weekday(day: date) -> date:
@@ -67,6 +68,7 @@ def _basis_changed(previous: BookPoint | None, point: BookPoint) -> bool:
 
 def normalize_weekday_observations(
     observations: Iterable[tuple[datetime, BookPoint]],
+    *, finalized_days: set[date] | None = None,
 ) -> list[BookPoint]:
     """Project observations onto a weekday P&L calendar, without writing snapshots.
 
@@ -112,10 +114,40 @@ def normalize_weekday_observations(
             point=replace(point,outside_session=True)
         normalized=replace(point,day=target)
         result[target]=normalized
+        if finalized_days is not None and normalized.valid and target<point.day:
+            finalized_days.add(target)
         if normalized.valid:
             previous=normalized
             previous_capture_day=point.day
     return sorted(result.values(),key=lambda p:p.day)
+
+
+def merge_preopen_live(points: list[BookPoint], live: BookPoint, previous_day: date,
+                       finalized: bool) -> tuple[list[BookPoint], bool]:
+    """Keep the last saved close immutable; project estimates only before it.
+
+    Return (calendar observations, frozen_live). A frozen live observation
+    remains available separately for the cumulative holding P&L. Native edits
+    are real book changes, not quote updates; keep their actual date so the
+    normal weekend deferral still applies.
+    """
+    previous = next((p for p in reversed(points) if p.valid), None)
+
+    def upsert(point: BookPoint) -> list[BookPoint]:
+        return sorted([p for p in points if p.day!=point.day]+[point],key=lambda p:p.day)
+
+    if not live.valid or previous is None:
+        return upsert(live), False
+    same_book = {p.holding_id:p for p in previous.positions} == {
+        p.holding_id:p for p in live.positions}
+    edited = _basis_changed(previous,live) or (live.quality=="snapshot_manual" and not same_book)
+    if finalized and previous.day==previous_day and not edited:
+        return points, True
+    if previous.day>previous_day or (edited and (finalized or live.day.weekday() in (0,5,6))):
+        if same_book:
+            return points, False
+        return upsert(replace(live,outside_session=True)), False
+    return upsert(replace(live,day=previous_day,provisional=True)), False
 
 
 def defer_weekend_adjustments(points: Iterable[BookPoint]) -> list[BookPoint]:
@@ -198,6 +230,7 @@ def build_book_report(points: Iterable[BookPoint], opened_on: date | None,
         reason=("initial_baseline" if opening else
                 "non_trading_adjustment" if daily and terminal.outside_session else
                 "snapshot_gap" if leading_gap else
+                "pending_daily_snapshot" if terminal.provisional and prior.quality is None and terminal.quality is None else
                 "partial_coverage" if trailing_gap else
                 "snapshot_stale" if "snapshot_stale" in (prior.quality,terminal.quality) else
                 "snapshot_manual" if "snapshot_manual" in (prior.quality,terminal.quality) else

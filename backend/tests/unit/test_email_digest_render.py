@@ -496,7 +496,7 @@ async def test_digest_uses_previous_weekday_from_shared_performance(monkeypatch)
     monkeypatch.setattr(email_digest, "preview_rebalance_with_defaults", AsyncMock(return_value=None))
     monkeypatch.setattr(email_digest, "send_email", send)
     assert await email_digest._run_digest(session, object(), d) == "sent"
-    performance.assert_awaited_once_with(session, from_date=target, to_date=target)
+    performance.assert_awaited_once_with(session, from_date=target, to_date=target, allow_provisional=False)
     assert target.isoformat() in send.await_args.kwargs["html"]
     assert "+13.25" in send.await_args.kwargs["html"]
 

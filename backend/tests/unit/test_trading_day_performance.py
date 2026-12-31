@@ -254,3 +254,152 @@ async def test_weekend_invalid_does_not_show_number_or_hide_available_pending_to
     assert report.summary.reason=="pending_weekday_adjustment"
     assert days(report)["2026-08-02"].reason=="market_closed"
     assert days(report)["2026-08-02"].pnl is None
+
+def freeze_minute(monkeypatch, day, hour, minute):
+    from zoneinfo import ZoneInfo
+    d=date.fromisoformat(day)
+    moment=datetime(d.year,d.month,d.day,hour,minute,tzinfo=ZoneInfo("Asia/Shanghai"))
+    class Clock(datetime):
+        @classmethod
+        def now(cls,tz=None):
+            return moment.astimezone(tz)
+    monkeypatch.setattr(svc,"datetime",Clock)
+
+
+def live_value(monkeypatch,pnl,cost=1000,quantity=10,native_cost=1000,valid=True):
+    async def current(session,today):
+        if not valid:
+            return svc.BookPoint(today,(),valid=False,quality="current_holdings_unavailable")
+        return svc.BookPoint(today,(svc.BookPosition("a","ETF","ETF",D(pnl),D(cost),D(quantity),D(native_cost)),))
+    monkeypatch.setattr(svc,"live_book_point",current)
+
+
+def native_snap(day,pnl,hour=8,minute=0,cost=1000,valid=True):
+    point=snap(day,pnl,hour=hour,cost=cost)
+    point.captured_at=point.captured_at.replace(minute=minute)
+    point.data_complete=valid
+    point.items[0].quantity=D(10)
+    point.items[0].average_cost_price=D(100)
+    return point
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("hour,minute",[(0,0),(1,35),(5,59),(6,0),(8,0),(9,15),(9,29)])
+async def test_rollover_before_daily_capture_keeps_prior_day_live_in_both_queries(monkeypatch,hour,minute):
+    freeze_minute(monkeypatch,"2026-12-31",hour,minute)
+    rows=[native_snap("2026-12-30",20)]
+    live_value(monkeypatch,35)
+    result=await svc.get_performance(Session(rows))
+    historical=await svc.get_performance(Session(rows),date(2026,12,30),date(2026,12,30))
+    assert days(result)["2026-12-30"].pnl==D(15)
+    assert days(result)["2026-12-30"].reason=="pending_daily_snapshot"
+    assert days(result)["2026-12-31"].pnl is None
+    assert days(result)["2026-12-31"].reason=="market_not_open"
+    assert historical.days[0].pnl==D(15)
+    assert historical.days[0].reason=="pending_daily_snapshot"
+    assert result.summary.pnl==D(35)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("hour,minute",[(8,51),(9,15),(9,29),(9,30),(10,0)])
+async def test_valid_close_is_immutable_and_live_delta_belongs_to_new_session(monkeypatch,hour,minute):
+    freeze_minute(monkeypatch,"2026-12-31",hour,minute)
+    rows=[native_snap("2026-12-30",20),native_snap("2026-12-31",30,hour=8,minute=51)]
+    live_value(monkeypatch,35,cost=1001)
+    result=await svc.get_performance(Session(rows))
+    historical=await svc.get_performance(Session(rows),date(2026,12,30),date(2026,12,30))
+    assert days(result)["2026-12-30"].pnl==historical.days[0].pnl==D(10)
+    assert result.summary.pnl==D(35)
+    if (hour,minute)<(9,30):
+        assert days(result)["2026-12-31"].pnl is None
+        assert days(result)["2026-12-31"].reason=="market_not_open"
+        assert result.summary.reason=="pending_premarket_valuation"
+    else:
+        assert days(result)["2026-12-31"].pnl==D(5)
+        assert sum(d.pnl for d in result.days if d.pnl is not None)==D(35)
+
+
+@pytest.mark.asyncio
+async def test_invalid_or_missing_capture_after_eight_remains_provisional(monkeypatch):
+    freeze_minute(monkeypatch,"2026-12-31",9,15)
+    rows=[native_snap("2026-12-30",20),native_snap("2026-12-31",30,valid=False)]
+    live_value(monkeypatch,35)
+    result=await svc.get_performance(Session(rows))
+    assert days(result)["2026-12-30"].pnl==D(15)
+    assert days(result)["2026-12-30"].reason=="pending_daily_snapshot"
+    assert days(result)["2026-12-31"].pnl is None
+
+
+@pytest.mark.asyncio
+async def test_real_post_capture_edit_stays_on_actual_day(monkeypatch):
+    freeze_minute(monkeypatch,"2026-12-31",9,15)
+    rows=[native_snap("2026-12-30",20),native_snap("2026-12-31",30)]
+    live_value(monkeypatch,35,cost=1005,native_cost=1005)
+    result=await svc.get_performance(Session(rows))
+    assert days(result)["2026-12-30"].pnl==D(10)
+    assert days(result)["2026-12-31"].pnl==D(5)
+    assert days(result)["2026-12-31"].reason=="non_trading_adjustment"
+    assert result.summary.pnl==D(35)
+
+
+@pytest.mark.asyncio
+async def test_cross_year_preopen_and_opening_use_same_finalized_baseline(monkeypatch):
+    rows=[native_snap("2026-12-31",20),native_snap("2027-01-01",30)]
+    live_value(monkeypatch,35)
+    freeze_minute(monkeypatch,"2027-01-01",1,0)
+    pending=await svc.get_performance(Session(rows[:1]))
+    assert days(pending)["2026-12-31"].pnl==D(15)
+    assert pending.years[-1].pnl is None
+    freeze_minute(monkeypatch,"2027-01-01",9,15)
+    saved=await svc.get_performance(Session(rows))
+    assert days(saved)["2026-12-31"].pnl==D(10)
+    assert saved.years[0].pnl==D(30)
+    assert saved.years[1].pnl is None
+    assert saved.summary.pnl==D(35)
+    freeze_minute(monkeypatch,"2027-01-01",9,30)
+    opened=await svc.get_performance(Session(rows))
+    assert [y.pnl for y in opened.years]==[D(30),D(5)]
+    assert opened.summary.pnl==D(35)
+
+
+@pytest.mark.asyncio
+async def test_after_open_missing_final_snapshot_remains_honest_gap(monkeypatch):
+    freeze_minute(monkeypatch,"2026-12-31",9,30)
+    live_value(monkeypatch,35)
+    result=await svc.get_performance(Session([native_snap("2026-12-30",20)]))
+    assert days(result)["2026-12-30"].pnl is None
+    assert days(result)["2026-12-31"].reason=="snapshot_gap"
+
+
+@pytest.mark.asyncio
+async def test_invalid_live_never_overwrites_valid_finalized_yesterday(monkeypatch):
+    freeze_minute(monkeypatch,"2026-12-31",9,15)
+    live_value(monkeypatch,35,valid=False)
+    result=await svc.get_performance(Session([native_snap("2026-12-30",20),native_snap("2026-12-31",30)]))
+    assert days(result)["2026-12-30"].pnl==D(10)
+    assert result.summary.pnl is None
+
+@pytest.mark.asyncio
+async def test_digest_historical_range_can_exclude_unsettled_live_value(monkeypatch):
+    freeze_minute(monkeypatch,"2026-12-31",1,35)
+    live_value(monkeypatch,35)
+    rows=[native_snap("2026-12-30",20)]
+    historical=await svc.get_performance(Session(rows),date(2026,12,30),date(2026,12,30),allow_provisional=False)
+    assert historical.days[0].pnl is None
+
+
+@pytest.mark.asyncio
+async def test_monday_premarket_preserves_saved_friday_and_real_weekend_adjustment(monkeypatch):
+    freeze_minute(monkeypatch,"2026-08-03",9,15)
+    rows=[native_snap("2026-07-31",20),native_snap("2026-08-01",50)]
+    live_value(monkeypatch,55,cost=1001)
+    report=await svc.get_performance(Session(rows))
+    assert days(report)["2026-07-31"].pnl==D(30)
+    assert days(report)["2026-08-03"].pnl is None
+    assert report.summary.pnl==D(55)
+    assert report.summary.reason=="pending_premarket_valuation"
+    live_value(monkeypatch,45,cost=1005,native_cost=1005)
+    report=await svc.get_performance(Session(rows))
+    assert days(report)["2026-07-31"].pnl==D(30)
+    assert days(report)["2026-08-03"].pnl==D(-5)
+    assert days(report)["2026-08-03"].reason=="non_trading_adjustment"

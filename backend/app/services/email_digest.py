@@ -389,7 +389,7 @@ async def _run_digest(session: AsyncSession, config, local_date: date) -> str:
         # Isolate the optional read so a failure does not suppress the old digest.
         trade_day = previous_weekday(local_date)
         async with session.begin_nested():
-            performance = await get_performance(session, from_date=trade_day, to_date=trade_day)
+            performance = await get_performance(session, from_date=trade_day, to_date=trade_day, allow_provisional=False)
             daily_pnl = next(
                 (day for day in performance.days if day.date_from == day.date_to == trade_day),
                 None,
