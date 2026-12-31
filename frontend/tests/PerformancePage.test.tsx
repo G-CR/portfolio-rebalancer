@@ -267,3 +267,17 @@ it.each([
   expect(within(contribution).getByText("TOTAL")).toBeVisible();
   expect(within(contribution).queryByRole("button",{name:"查看整个区间"})).not.toBeInTheDocument();
 });
+
+it("excludes stale history and never displays a partial month's pnl as a complete total",async()=>{
+  const user=userEvent.setup();
+  const dirty=row(today,today,null,null,"snapshot_stale");
+  const incomplete={...row(month,today,null,null,"opening_snapshot_missing"),partial_pnl:"21"};
+  renderWithProviders(<PerformancePage/>,{handlers:[http.get("/api/performance",()=>HttpResponse.json({...report,summary:incomplete,months:[incomplete],days:[dirty]}))]});
+  const card=await screen.findByRole("button",{name:/本月收益/});
+  await waitFor(()=>expect(card).toHaveTextContent("缺少有效期初快照"));
+  expect(card).not.toHaveTextContent("+21.00");
+  const cell=await screen.findByRole("button",{name:new RegExp(today+" .*过期快照已排除")});
+  expect(cell).toHaveTextContent("—");
+  await user.click(cell);
+  expect(screen.getByRole("region",{name:"标的收益贡献"})).toHaveTextContent("过期快照已排除");
+});

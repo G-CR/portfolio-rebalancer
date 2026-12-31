@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, fields
 from datetime import UTC, date, datetime
 from decimal import Decimal
+import logging
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -24,6 +25,7 @@ from app.services.analytics import get_portfolio_analytics
 from app.services.errors import ServiceError
 
 _ZERO = Decimal("0")
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +69,11 @@ async def create_daily_snapshot_if_complete(
         if exc.code == "PORTFOLIO_DATA_INCOMPLETE":
             return None
         raise
+    if analytics.has_stale_data:
+        # A failed refresh is not a historical close. Do not create a
+        # fallback valuation or replace an already successful daily row.
+        logger.warning("Daily snapshot skipped: stale market inputs")
+        return None
     local_date = captured_at.astimezone(ZoneInfo(get_settings().timezone)).date()
     if analytics.data_status == "setup":
         # No holdings is a genuine zero valuation after tracking has started.

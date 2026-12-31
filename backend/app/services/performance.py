@@ -114,6 +114,9 @@ def _quality(stale: bool, manual: bool) -> str | None:
 def snapshot_book_point(snapshot) -> BookPoint:
     if not snapshot.data_complete:
         return BookPoint(snapshot.local_date, (), valid=False, quality="snapshot_invalid")
+    if snapshot.has_stale_data or any("stale" in (
+            getattr(item,"price_status",None),getattr(item,"fx_status",None)) for item in snapshot.items):
+        return BookPoint(snapshot.local_date, (), valid=False, quality="snapshot_stale")
     holdings: dict[str, BookPosition] = {}
     with localcontext() as ctx:
         ctx.prec = 200
@@ -153,6 +156,8 @@ async def live_book_point(session: AsyncSession, today: date) -> BookPoint:
         if exc.code != "PORTFOLIO_DATA_INCOMPLETE":
             raise
         return BookPoint(today, (), valid=False, quality="current_holdings_unavailable")
+    if analytics.has_stale_data:
+        return BookPoint(today, (), valid=False, quality="current_market_data_stale")
     positions = []
     for item in analytics.holdings:
         pnl, cost = _decimal(item.unrealized_pnl), _decimal(item.cost_cny)

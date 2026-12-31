@@ -19,7 +19,7 @@ const presets:Preset[]=["当日","本月","近三月","本年","全部","自定�
 const grains:Grain[]=["日收益","月收益","年收益","阶段收益"];
 const daysOfWeek=["日","一","二","三","四","五","六"];
 const reasons:Record<string,string>={
-  snapshot_missing:"缺少相邻快照",snapshot_invalid:"快照不完整",snapshot_stale:"行情已过期",
+  snapshot_missing:"缺少相邻快照",snapshot_invalid:"快照不完整",snapshot_stale:"过期快照已排除",
   snapshot_manual:"包含手动估值",quantity_mismatch:"份额与流水不一致",
   ledger_not_open:"尚未开始记录",manual_correction:"区间含份额更正",
   reference_fx_missing:"参考汇率或交易费用待补齐",transaction_amount_missing:"缺少实际成交金额",return_denominator_invalid:"收益率基数不可用",
@@ -27,6 +27,7 @@ const reasons:Record<string,string>={
   no_interval:"需要两个估值时点",current_holdings_unavailable:"当前持仓数据待补齐",
   initial_baseline:"首年零基准",snapshot_gap:"跨日快照变动",
   market_closed:"休市",non_trading_adjustment:"含非交易日账面调整",
+  opening_snapshot_missing:"缺少有效期初快照",current_market_data_stale:"当前行情过期，暂不计入收益",
   market_not_open:"待开盘",
   pending_daily_snapshot:"待日结估算",pending_premarket_valuation:"含待归属的盘前估值变动",
   pending_weekday_adjustment:"含待顺延的周末调整",

@@ -588,3 +588,63 @@ async def test_weekend_native_cost_change_rolls_into_next_month(api_client, db_s
     after=(await db_session.execute(select(Snapshot.id,Snapshot.local_date,Snapshot.captured_at)
                                    .order_by(Snapshot.captured_at))).all()
     assert after==before
+
+
+async def test_failed_daily_capture_does_not_create_or_overwrite_and_recovery_can_capture(api_client,db_session):
+    await _seed_complete_portfolio(api_client,db_session)
+    first=await create_daily_snapshot_if_complete(db_session,now=NOW)
+    await db_session.commit()
+    first_id=first.id
+    first_time=first.captured_at
+    db_session.add(MarketData(data_type="price",symbol="SPY",source="test-provider",
+        value=None,market_time=None,fetched_at=NOW+timedelta(minutes=1),status="failed",error_summary="test"))
+    await db_session.commit()
+    assert await create_daily_snapshot_if_complete(db_session,now=NOW+timedelta(minutes=2)) is None
+    assert await create_daily_snapshot_if_complete(db_session,now=NOW+timedelta(days=1)) is None
+    await db_session.commit()
+    saved=list(await db_session.scalars(select(Snapshot)))
+    assert len(saved)==1 and saved[0].id==first_id and saved[0].captured_at==first_time and not saved[0].has_stale_data
+    good=NOW+timedelta(days=1,minutes=1)
+    db_session.add(MarketData(data_type="price",symbol="SPY",source="test-provider",
+        value=Decimal("101"),market_time=good,fetched_at=good,status="valid"))
+    await db_session.commit()
+    recovered=await create_daily_snapshot_if_complete(db_session,now=good)
+    await db_session.commit()
+    assert recovered is not None and not recovered.has_stale_data
+    assert len(list(await db_session.scalars(select(Snapshot))))==2
+
+
+async def test_legacy_stale_snapshots_preserved_but_never_enter_month_return(api_client,db_session,monkeypatch):
+    from app.services import performance as performance_service
+    shanghai=ZoneInfo("Asia/Shanghai")
+    class Clock(datetime):
+        @classmethod
+        def now(cls,tz=None): return datetime(2026,12,10,10,tzinfo=shanghai).astimezone(tz)
+    monkeypatch.setattr(performance_service,"datetime",Clock)
+    await _seed_complete_portfolio(api_client,db_session)
+    for m,d,price,stale in [(11,28,"100",False),(12,1,"999",True),(12,2,"888",True),
+                              (12,3,"777",True),(12,5,"105",False),(12,8,"110",False)]:
+        captured=datetime(2026,m,d,8,tzinfo=shanghai)
+        db_session.add(MarketData(data_type="price",symbol="SPY",source="test-provider",value=Decimal(price),
+                                  market_time=captured,fetched_at=captured,status="valid"))
+        await db_session.flush()
+        snap=await create_daily_snapshot_if_complete(db_session,now=captured)
+        assert snap is not None
+        if stale: snap.has_stale_data=True
+        await db_session.commit()
+    async def raw():
+        return (await db_session.execute(select(Snapshot.id,Snapshot.local_date,Snapshot.has_stale_data)
+                         .order_by(Snapshot.local_date))).all()
+    before=await raw()
+    response=await api_client.get("/api/performance",params={"from_date":"2026-12-01","to_date":"2026-12-07"})
+    assert response.status_code==200,response.text
+    data=response.json()
+    by_day={x["date_from"]:x for x in data["days"]}
+    assert by_day["2026-12-01"]["pnl"] is None and by_day["2026-12-01"]["reason"]=="snapshot_stale"
+    assert by_day["2026-12-02"]["pnl"] is None
+    assert Decimal(by_day["2026-12-04"]["pnl"])==Decimal("108")
+    assert by_day["2026-12-04"]["reason"]=="snapshot_gap"
+    assert Decimal(by_day["2026-12-07"]["pnl"])==Decimal("108")
+    assert data["summary"]["pnl"] is None and data["summary"]["reason"]=="opening_snapshot_missing"
+    assert Decimal(data["summary"]["partial_pnl"])==Decimal("108")
+    assert await raw()==before

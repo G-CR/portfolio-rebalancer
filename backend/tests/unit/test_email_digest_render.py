@@ -454,16 +454,18 @@ def test_daily_contributions_precede_rebalance_and_reconcile():
     assert section.index("VOO") < section.index("510300")
 
 
-def test_daily_contributions_mark_gap_and_estimated_data():
-    gap = PeriodPerformanceResponse.model_validate(_day(gap=True).days[0])
-    stale = PeriodPerformanceResponse.model_validate(_day(quality="snapshot_stale").days[0])
-    for day, label in [(gap, "跨日变化"), (stale, "过期行情")]:
-        html = build_digest_html(analytics=_analytics(), rebalance=None,
-            local_date=date(2026, 12, 30), daily_pnl=day)
-        section = html[html.index("昨日盈亏"):html.index("本次再平衡建议")]
-        assert label in section and "+13.25" in section
-        if label == "跨日变化":
-            assert "2026-12-28" in section and "2026-12-30" in section
+def test_daily_contributions_mark_gap_and_exclude_stale_estimates():
+    d=date(2026,12,30)
+    gap=PeriodPerformanceResponse.model_validate(_day(gap=True).days[0])
+    stale=PeriodPerformanceResponse.model_validate(_day(quality="snapshot_stale").days[0])
+    html=build_digest_html(analytics=_analytics(),rebalance=None,local_date=d,daily_pnl=gap)
+    section=html[html.index("昨日盈亏"):html.index("本次再平衡建议")]
+    assert "跨日变化" in section and "+13.25" in section
+    assert "2026-12-28" in section and "2026-12-30" in section
+    html=build_digest_html(analytics=_analytics(),rebalance=None,local_date=d,daily_pnl=stale)
+    section=html[html.index("昨日盈亏"):html.index("本次再平衡建议")]
+    assert "过期快照已排除" in section
+    assert "+13.25" not in section and "<b>510300</b>" not in section
 
 
 def test_daily_contributions_missing_are_not_zero():

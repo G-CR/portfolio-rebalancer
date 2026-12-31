@@ -88,7 +88,20 @@ def normalize_weekday_observations(
         morning = local.date() == point.day and time(6) <= local.time() < time(9, 30)
         yesterday = point.day - DAY
         closed_capture = point.day.weekday() >= 5 or (morning and yesterday.weekday() >= 5)
-        target = yesterday if point.valid and morning and yesterday.weekday() < 5 else point.day
+        # Legacy stale snapshots are audit records, never valuation points.
+        # A failed morning capture belongs to the same prior session as a
+        # successful one, but cannot replace a valid saved close.
+        if point.quality=="snapshot_stale":
+            point=replace(point,valid=False)
+        if not point.valid:
+            target=previous_weekday(point.day) if morning else point.day
+            if previous is not None and target<previous.day:
+                target=point.day
+            earlier=result.get(target)
+            if earlier is None or not earlier.valid:
+                result[target]=replace(point,day=target)
+            continue
+        target = yesterday if morning and yesterday.weekday() < 5 else point.day
         same_book = previous is not None and {p.holding_id:p for p in previous.positions} == {
             p.holding_id:p for p in point.positions}
         edited = _basis_changed(previous,point) or point.quality=="snapshot_manual"
@@ -188,7 +201,7 @@ def build_book_report(points: Iterable[BookPoint], opened_on: date | None,
     if end < start:
         raise ValueError("start date must not be after end date")
     observed={p.day:p for p in points if p.day<=end}
-    valid={d:p for d,p in observed.items() if p.valid}
+    valid={d:p for d,p in observed.items() if p.valid and p.quality!="snapshot_stale"}
     dates=sorted(valid)
     initial=dates[0] if dates else None
     zero=BookPoint(initial-DAY,()) if initial else None
@@ -196,7 +209,7 @@ def build_book_report(points: Iterable[BookPoint], opened_on: date | None,
     def period(a: date,b: date,*,daily:bool=False) -> Period:
         if daily and weekdays_only and b.weekday()>=5 and b not in observed:
             return missing(a,b,"market_closed")
-        if require_end and b==end and (b not in observed or not observed[b].valid):
+        if require_end and b==end and b not in valid:
             return missing(a,b,(observed[b].quality if b in observed else None) or "current_holdings_unavailable")
         if opened_on and b<opened_on:
             return missing(a,b,"ledger_not_open")
@@ -212,6 +225,21 @@ def build_book_report(points: Iterable[BookPoint], opened_on: date | None,
         if prior is None:
             return missing(a,b,"snapshot_missing")
         opening=prior is zero
+        leading_gap = prior.day+DAY!=a and (not weekdays_only or _has_weekday(prior.day+DAY,a-DAY))
+        if leading_gap and not opening and not daily:
+            # A cross-day observation may span the requested opening
+            # boundary. Its delta cannot be allocated to this interval
+            # without inventing the missing opening valuation. Record
+            # only the separately identified movement within the interval.
+            if j-i<2:
+                return missing(a,b,"opening_snapshot_missing")
+            first_inside=valid[dates[i]]
+            with localcontext() as ctx:
+                ctx.prec=200
+                partial=sum((p.pnl for p in terminal.positions),ZERO)-sum(
+                    (p.pnl for p in first_inside.positions),ZERO)
+            return Period(a,b,first_inside.day+DAY,terminal.day,reason="opening_snapshot_missing",
+                          partial_pnl=partial,known_days=j-i-1,total_days=(b-a).days+1)
         with localcontext() as ctx:
             ctx.prec=200
             x={p.holding_id:p for p in prior.positions}
@@ -225,14 +253,12 @@ def build_book_report(points: Iterable[BookPoint], opened_on: date | None,
             pnl=sum((item.pnl for item in contributions),ZERO)
             cost=sum((p.cost for p in terminal.positions),ZERO)
             rate=pnl/cost if cost>ZERO else ZERO if pnl==ZERO else None
-        leading_gap = prior.day+DAY!=a and (not weekdays_only or _has_weekday(prior.day+DAY,a-DAY))
         trailing_gap = terminal.day!=b and (not weekdays_only or _has_weekday(terminal.day+DAY,b))
         reason=("initial_baseline" if opening else
                 "non_trading_adjustment" if daily and terminal.outside_session else
                 "snapshot_gap" if leading_gap else
                 "pending_daily_snapshot" if terminal.provisional and prior.quality is None and terminal.quality is None else
                 "partial_coverage" if trailing_gap else
-                "snapshot_stale" if "snapshot_stale" in (prior.quality,terminal.quality) else
                 "snapshot_manual" if "snapshot_manual" in (prior.quality,terminal.quality) else
                 "return_denominator_invalid" if rate is None else None)
         return Period(a,b,prior.day+DAY if leading_gap or opening else a,terminal.day,pnl,rate,reason is None,reason,

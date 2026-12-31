@@ -403,3 +403,46 @@ async def test_monday_premarket_preserves_saved_friday_and_real_weekend_adjustme
     assert days(report)["2026-07-31"].pnl==D(30)
     assert days(report)["2026-08-03"].pnl==D(-5)
     assert days(report)["2026-08-03"].reason=="non_trading_adjustment"
+
+@pytest.mark.asyncio
+async def test_stale_morning_snapshots_are_blank_on_attributed_days_and_no_month_total(monkeypatch):
+    freeze_minute(monkeypatch,"2026-12-10",10,0)
+    rows=[native_snap("2026-11-28",100),native_snap("2026-12-01",777),
+          native_snap("2026-12-02",888),native_snap("2026-12-03",999),
+          native_snap("2026-12-05",150),native_snap("2026-12-08",160)]
+    for row in rows[1:4]: row.has_stale_data=True
+    result=await svc.get_performance(Session(rows),date(2026,12,1),date(2026,12,7))
+    by=days(result)
+    assert by["2026-12-01"].pnl is None and by["2026-12-01"].reason=="snapshot_stale"
+    assert by["2026-12-02"].pnl is None and by["2026-12-02"].reason=="snapshot_stale"
+    assert by["2026-12-04"].pnl==D(50) and by["2026-12-04"].reason=="snapshot_gap"
+    assert by["2026-12-07"].pnl==D(10)
+    assert result.summary.pnl is None and result.summary.partial_pnl==D(10)
+    assert result.summary.reason=="opening_snapshot_missing"
+    end_nov=await svc.get_performance(Session(rows),date(2026,11,30),date(2026,11,30))
+    assert end_nov.days[0].pnl is None and end_nov.days[0].reason=="snapshot_stale"
+
+
+@pytest.mark.asyncio
+async def test_stale_intraday_capture_can_be_superseded_by_actual_valid_close(monkeypatch):
+    freeze_minute(monkeypatch,"2026-09-23",10,0)
+    rows=[native_snap("2026-09-19",100),native_snap("2026-09-21",777,hour=23,minute=36),
+          native_snap("2026-09-22",110)]
+    rows[1].has_stale_data=True
+    result=await svc.get_performance(Session(rows),date(2026,9,18),date(2026,9,21))
+    assert days(result)["2026-09-21"].pnl==D(10)
+    assert days(result)["2026-09-21"].reason is None
+
+
+@pytest.mark.asyncio
+async def test_invalid_live_does_not_replace_valid_saved_previous_close(monkeypatch):
+    freeze_minute(monkeypatch,"2026-12-31",9,15)
+    async def analytics(_session):
+        return NS(holdings=[NS(holding_id="a",symbol="ETF",name="ETF",unrealized_pnl="35",cost_cny="1000")],
+                  has_stale_data=True,has_manual_data=False)
+    monkeypatch.setattr(svc,"get_portfolio_analytics",analytics)
+    rows=[native_snap("2026-12-30",20),native_snap("2026-12-31",30)]
+    result=await svc.get_performance(Session(rows))
+    assert days(result)["2026-12-30"].pnl==D(10)
+    assert days(result)["2026-12-31"].pnl is None
+    assert result.summary.pnl is None and result.summary.reason=="current_market_data_stale"

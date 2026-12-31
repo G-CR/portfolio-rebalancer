@@ -130,13 +130,14 @@ def _daily_pnl_html(day: PeriodPerformanceResponse | None, local_date: date) -> 
         '<p style="margin:0 0 12px;font-size:12px;color:#728076;line-height:1.6;">'
         f'对应收益日历 {_esc(trade_day.isoformat())} · 本次刷新后人民币账面盈亏变化</p>'
     )
-    if day is None or day.pnl is None:
-        return caption + '<p style="margin:0;font-size:14px;color:#728076;">— 数据暂不可用</p>'
+    if day is None or day.pnl is None or day.reason=="snapshot_stale":
+        detail="过期快照已排除，数据暂不可用" if day is not None and day.reason=="snapshot_stale" else "数据暂不可用"
+        return caption + f'<p style="margin:0;font-size:14px;color:#728076;">— {_esc(detail)}</p>'
+
 
     quality_labels = {
         "initial_baseline": "首日零基准（非单日市场涨跌）",
         "snapshot_gap": "跨日变化（非单日）",
-        "snapshot_stale": "包含过期行情估值",
         "non_trading_adjustment": "非交易时段账面调整",
         "snapshot_manual": "包含手动估值",
         "partial_coverage": "仅显示有效覆盖区间",
