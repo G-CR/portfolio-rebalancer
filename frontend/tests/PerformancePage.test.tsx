@@ -268,16 +268,16 @@ it.each([
   expect(within(contribution).queryByRole("button",{name:"查看整个区间"})).not.toBeInTheDocument();
 });
 
-it("excludes stale history and never displays a partial month's pnl as a complete total",async()=>{
+it("excludes stale history and displays the verified partial month with explicit coverage",async()=>{
   const user=userEvent.setup();
   const dirty=row(today,today,null,null,"snapshot_stale");
-  const incomplete={...row(month,today,null,null,"opening_snapshot_missing"),partial_pnl:"21"};
+  const baseline=month.slice(0,7)+"-04"; const incomplete={...row(month,today,"21","0.021","opening_snapshot_partial"),coverage_from:baseline};
   renderWithProviders(<PerformancePage/>,{handlers:[http.get("/api/performance",()=>HttpResponse.json({...report,summary:incomplete,months:[incomplete],days:[dirty]}))]});
   const card=await screen.findByRole("button",{name:/本月收益/});
-  await waitFor(()=>expect(card).toHaveTextContent("缺少有效期初快照"));
-  expect(card).not.toHaveTextContent("+21.00");
+  await waitFor(()=>expect(card).toHaveTextContent("部分区间"));
+  expect(card).toHaveTextContent("+21.00"); expect(card).toHaveTextContent(baseline); expect(card).toHaveTextContent(today);
   const cell=await screen.findByRole("button",{name:new RegExp(today+" .*过期快照已排除")});
   expect(cell).toHaveTextContent("—");
   await user.click(cell);
-  expect(screen.getByRole("region",{name:"标的收益贡献"})).toHaveTextContent("过期快照已排除");
+  expect(screen.getByRole("region",{name:"标的收益贡献"})).toHaveTextContent("过期快照已排除"); await user.click(screen.getByRole("button",{name:"月收益"})); const tile=await screen.findByRole("button",{name:new RegExp("^"+today.slice(0,7)+" .*部分区间")}); expect(tile).toHaveTextContent("+21.00"); expect(tile).toHaveTextContent(baseline); await user.click(tile); expect(screen.getByRole("region",{name:"标的收益贡献"})).toHaveTextContent("510300"); await user.click(screen.getByRole("button",{name:"柱状图"})); expect(await screen.findByRole("button",{name:new RegExp("^"+today.slice(0,7)+" .*部分区间")})).toHaveTextContent(baseline);
 });

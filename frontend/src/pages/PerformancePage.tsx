@@ -27,7 +27,7 @@ const reasons:Record<string,string>={
   no_interval:"需要两个估值时点",current_holdings_unavailable:"当前持仓数据待补齐",
   initial_baseline:"首年零基准",snapshot_gap:"跨日快照变动",
   market_closed:"休市",non_trading_adjustment:"含非交易日账面调整",
-  opening_snapshot_missing:"缺少有效期初快照",current_market_data_stale:"当前行情过期，暂不计入收益",
+  opening_snapshot_missing:"缺少有效期初快照",opening_snapshot_partial:"部分区间",current_market_data_stale:"当前行情过期，暂不计入收益",
   market_not_open:"待开盘",
   pending_daily_snapshot:"待日结估算",pending_premarket_valuation:"含待归属的盘前估值变动",
   pending_weekday_adjustment:"含待顺延的周末调整",
@@ -35,6 +35,11 @@ const reasons:Record<string,string>={
 
 function reason(row?:PerformancePeriod) {
   return row?.reason ? (reasons[row.reason] ?? "数据待核验") : "暂无收益数据";
+}
+function periodStatus(row:PerformancePeriod) {
+  return row.reason==="opening_snapshot_partial"&&row.coverage_from&&row.coverage_to
+    ? reason(row)+" · "+row.coverage_from+" 至 "+row.coverage_to
+    : reason(row);
 }
 function metricValue(row:PerformancePeriod|undefined, metric:Metric) {
   return metric === "amount" ? row?.pnl : row?.return_rate;
@@ -205,7 +210,7 @@ export function PerformancePage() {
     <div className={styles.metrics} aria-label="收益概览">
       {totalCards.map(card=><button className={styles.metricCard} type="button" key={card.label} onClick={()=>{showHoldings(false);choosePreset(card.preset);}}>
         <span>{card.label}收益</span><strong className={tone(metricValue(card.row,"amount"))}><AnimatedValue text={display(card.row,"amount")}/></strong>
-        <small>{display(card.row,"rate")} {card.label==="累计"?"· "+currentStatus:card.row?.reason?"· "+reason(card.row):""}</small>
+        <small>{display(card.row,"rate")} {card.label==="累计"?"· "+currentStatus:card.row?.reason?"· "+periodStatus(card.row):""}</small>
       </button>)}
     </div>
     <div className={styles.analysisTabs} role="group" aria-label="收益分析视图">
@@ -244,14 +249,14 @@ export function PerformancePage() {
           })}</div>}
         {view==="calendar"&&grain!=="日收益"&&<div className={styles.periodGrid}>
           {visibleRows.map(row=><button type="button" key={periodKey(row)} className={styles.periodCell+" "+tone(metricValue(row,metric))}
-            aria-label={labelFor(row)+" "+display(row,metric)} aria-pressed={selected===periodKey(row)} onClick={()=>togglePeriod(row)}>
-            <span>{labelFor(row)}</span><strong>{display(row,metric)}</strong>{row.reason&&<small>{reason(row)}</small>}</button>)}
+            aria-label={labelFor(row)+" "+display(row,metric)+(row.reason==="opening_snapshot_partial"?" "+periodStatus(row):"")} aria-pressed={selected===periodKey(row)} onClick={()=>togglePeriod(row)}>
+            <span>{labelFor(row)}</span><strong>{display(row,metric)}</strong>{row.reason&&<small>{periodStatus(row)}</small>}</button>)}
         </div>}
         {view==="bar"&&<div className={styles.bars}>
           {visibleRows.map(row=>{const value=metricValue(row,metric),num=Number(value??0);
-            return <button type="button" key={periodKey(row)} className={styles.barRow} aria-label={labelFor(row)+" "+display(row,metric)} aria-pressed={selected===periodKey(row)} onClick={()=>togglePeriod(row)}>
+            return <button type="button" key={periodKey(row)} className={styles.barRow} aria-label={labelFor(row)+" "+display(row,metric)+(row.reason==="opening_snapshot_partial"?" "+periodStatus(row):"")} aria-pressed={selected===periodKey(row)} onClick={()=>togglePeriod(row)}>
               <span>{labelFor(row)}</span><span className={styles.barTrack}><i className={styles.barZero}/><i className={num<0?styles.barLoss:styles.barGain} style={{width:(Math.abs(num)/maxBar*50)+"%",left:num<0?(50-Math.abs(num)/maxBar*50)+"%":"50%"}}/></span>
-              <strong className={tone(value)}>{display(row,metric)}{row.reason&&<small>{reason(row)}</small>}</strong></button>;})}
+              <strong className={tone(value)}>{display(row,metric)}{row.reason&&<small>{periodStatus(row)}</small>}</strong></button>;})}
         </div>}
         <div className={styles.summary}><div><span>{isAll?"累计收益":"所选区间收益"}</span><strong className={tone(metricValue(summaryRow,metric))}><AnimatedValue text={display(summaryRow,metric)}/></strong>{isAll?<small className={styles.coverage}>{currentStatus}</small>:<Coverage row={summaryRow}/>}</div>
         </div>
@@ -269,7 +274,7 @@ export function PerformancePage() {
       <p><strong>收益口径：</strong>仅统计持仓账面浮盈亏变化。卖出移除原浮盈亏、成本价更正均反映在账面变化中，不等于实际赚取的交易利润。现金、逆回购及未记录分红不计入。</p>
       <p><strong>年度基准：</strong>首个记录年度采用零基准，累计与首年一致；之后采用上年末最近有效快照。</p>
       <p><strong>区间计算：</strong>区间包含起止日，以区间末实际记录减去开始日前最近有效记录。今日采用最新持仓估值，历史使用实际快照。</p>
-      <p><strong>数据缺失：</strong>缺失日留空，下次有效记录标注跨日变化。</p>
+      <p><strong>数据缺失：</strong>缺失日留空，下次有效记录标注跨日变化。缺少有效期初时，以区间内最早的有效快照为基准，展示部分区间及实际起止日期；不足两条记录仍留空。</p>
       <p><strong>收益率：</strong>账面盈亏变化 ÷ 期末持仓参考成本，不做几何链接。</p>
       <p><strong>日期口径：</strong>北京时间早间快照归属前一工作日，周末统一显示休市；真实周末调整顺延到下一工作日并标记。若当前仍处周末，累计包含待顺延调整，日、月、年收益在下一工作日计入。暂不区分各市场节假日。</p>
     </InlineExplanation>

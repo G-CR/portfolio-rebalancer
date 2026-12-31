@@ -417,8 +417,8 @@ async def test_stale_morning_snapshots_are_blank_on_attributed_days_and_no_month
     assert by["2026-12-02"].pnl is None and by["2026-12-02"].reason=="snapshot_stale"
     assert by["2026-12-04"].pnl==D(50) and by["2026-12-04"].reason=="snapshot_gap"
     assert by["2026-12-07"].pnl==D(10)
-    assert result.summary.pnl is None and result.summary.partial_pnl==D(10)
-    assert result.summary.reason=="opening_snapshot_missing"
+    assert result.summary.pnl==D(10) and not result.summary.complete
+    assert result.summary.reason=="opening_snapshot_partial"
     end_nov=await svc.get_performance(Session(rows),date(2026,11,30),date(2026,11,30))
     assert end_nov.days[0].pnl is None and end_nov.days[0].reason=="snapshot_stale"
 

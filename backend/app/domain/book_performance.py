@@ -226,20 +226,14 @@ def build_book_report(points: Iterable[BookPoint], opened_on: date | None,
             return missing(a,b,"snapshot_missing")
         opening=prior is zero
         leading_gap = prior.day+DAY!=a and (not weekdays_only or _has_weekday(prior.day+DAY,a-DAY))
-        if leading_gap and not opening and not daily:
-            # A cross-day observation may span the requested opening
-            # boundary. Its delta cannot be allocated to this interval
-            # without inventing the missing opening valuation. Record
-            # only the separately identified movement within the interval.
+        partial_opening = leading_gap and not opening and not daily
+        if partial_opening:
+            # The cross-day delta cannot be allocated across the requested
+            # opening boundary. Use the first valid point INSIDE the range
+            # as the baseline; at least two distinct points are required.
             if j-i<2:
                 return missing(a,b,"opening_snapshot_missing")
-            first_inside=valid[dates[i]]
-            with localcontext() as ctx:
-                ctx.prec=200
-                partial=sum((p.pnl for p in terminal.positions),ZERO)-sum(
-                    (p.pnl for p in first_inside.positions),ZERO)
-            return Period(a,b,first_inside.day+DAY,terminal.day,reason="opening_snapshot_missing",
-                          partial_pnl=partial,known_days=j-i-1,total_days=(b-a).days+1)
+            prior=valid[dates[i]]
         with localcontext() as ctx:
             ctx.prec=200
             x={p.holding_id:p for p in prior.positions}
@@ -254,16 +248,16 @@ def build_book_report(points: Iterable[BookPoint], opened_on: date | None,
             cost=sum((p.cost for p in terminal.positions),ZERO)
             rate=pnl/cost if cost>ZERO else ZERO if pnl==ZERO else None
         trailing_gap = terminal.day!=b and (not weekdays_only or _has_weekday(terminal.day+DAY,b))
-        reason=("initial_baseline" if opening else
+        reason=("opening_snapshot_partial" if partial_opening else "initial_baseline" if opening else
                 "non_trading_adjustment" if daily and terminal.outside_session else
                 "snapshot_gap" if leading_gap else
                 "pending_daily_snapshot" if terminal.provisional and prior.quality is None and terminal.quality is None else
                 "partial_coverage" if trailing_gap else
                 "snapshot_manual" if "snapshot_manual" in (prior.quality,terminal.quality) else
                 "return_denominator_invalid" if rate is None else None)
-        return Period(a,b,prior.day+DAY if leading_gap or opening else a,terminal.day,pnl,rate,reason is None,reason,
+        return Period(a,b,prior.day if partial_opening else prior.day+DAY if leading_gap or opening else a,terminal.day,pnl,rate,reason is None,reason,
                       tuple(sorted(contributions,key=lambda c:(-abs(c.pnl),c.holding_id))),
-                      known_days=j-i,total_days=(b-a).days+1)
+                      known_days=j-i-int(partial_opening),total_days=(b-a).days+1)
 
     days=tuple(period(start+DAY*n,start+DAY*n,daily=True)
                for n in range((end-start).days+1))

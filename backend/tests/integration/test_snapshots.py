@@ -645,6 +645,6 @@ async def test_legacy_stale_snapshots_preserved_but_never_enter_month_return(api
     assert Decimal(by_day["2026-12-04"]["pnl"])==Decimal("108")
     assert by_day["2026-12-04"]["reason"]=="snapshot_gap"
     assert Decimal(by_day["2026-12-07"]["pnl"])==Decimal("108")
-    assert data["summary"]["pnl"] is None and data["summary"]["reason"]=="opening_snapshot_missing"
-    assert Decimal(data["summary"]["partial_pnl"])==Decimal("108")
+    assert Decimal(data["summary"]["pnl"])==Decimal("108") and data["summary"]["reason"]=="opening_snapshot_partial"
+    assert not data["summary"]["complete"] and data["summary"]["coverage_from"]=="2026-12-04" and data["summary"]["coverage_to"]=="2026-12-07"
     assert await raw()==before

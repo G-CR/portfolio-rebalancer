@@ -35,12 +35,12 @@ def test_new_year_resets_at_previous_year_end_and_no_fake_zero():
             point("2027-01-03","-200"),point("2027-02-01","-210")]
     report=make_report(points,"2026-08-18","2027-02-01")
     assert report.summary.pnl==D(-210)
-    assert [r.pnl for r in report.years]==[D(-300),None]
-    assert report.years[1].reason=="opening_snapshot_missing"
-    assert report.years[1].partial_pnl==D(-10)
-    assert report.years[1].coverage_from==date(2027,1,4)
+    assert [r.pnl for r in report.years]==[D(-300),D(-10)]
+    assert report.years[1].reason=="opening_snapshot_partial" and not report.years[1].complete
+    assert report.years[1].return_rate==D("-0.01")
+    assert report.years[1].coverage_from==date(2027,1,3)
     current=make_report(points,"2027-01-01","2027-02-01")
-    assert current.summary.pnl is None and current.summary.partial_pnl==D(-10)
+    assert current.summary.pnl==D(-10) and current.summary.reason=="opening_snapshot_partial"
     assert next(r for r in current.days if r.date_from==date(2027,1,3)).pnl==D(100)
 
 
@@ -97,12 +97,12 @@ def test_missing_month_start_keeps_cross_day_tile_but_not_cross_month_total():
     days={row.date_from:row for row in report.days}
     assert days[date(2026,12,1)].pnl is None
     assert days[date(2026,12,4)].pnl==D(50) and days[date(2026,12,4)].reason=="snapshot_gap"
-    assert report.summary.pnl is None and report.summary.return_rate is None
-    assert report.summary.reason=="opening_snapshot_missing"
-    assert report.summary.partial_pnl==D(10)
-    assert report.summary.coverage_from==date(2026,12,5) and report.summary.coverage_to==date(2026,12,7)
+    assert report.summary.pnl==D(10) and report.summary.return_rate==D("0.01") and not report.summary.complete
+    assert report.summary.reason=="opening_snapshot_partial"
+    assert report.summary.known_days==1
+    assert report.summary.coverage_from==date(2026,12,4) and report.summary.coverage_to==date(2026,12,7)
     assert report.months[0]==report.summary and report.years[0]==report.summary
-    assert not report.summary.contributions
+    assert sum(c.pnl for c in report.summary.contributions)==D(10)
     all_time=build_book_report(points,date(2026,11,27),date(2026,11,27),date(2026,12,7),cumulative=True,weekdays_only=True)
     assert all_time.summary.pnl==D(160)
 
@@ -171,3 +171,15 @@ async def test_stale_live_point_is_not_a_performance_observation(monkeypatch):
     monkeypatch.setattr(svc,"get_portfolio_analytics",analytics)
     live=await svc.live_book_point(object(),date(2026,12,31))
     assert not live.valid and live.quality=="current_market_data_stale"
+
+def test_partial_interval_requires_two_valid_observations_and_not_fake_zero():
+    points=[point("2026-11-27","100"),point("2026-11-30","777",quality="snapshot_stale"),
+            point("2026-12-04","150"),point("2026-12-07","999",quality="snapshot_stale")]
+    report=build_book_report(points,date(2026,11,27),date(2026,12,1),date(2026,12,7),weekdays_only=True)
+    assert report.summary.pnl is None and report.summary.reason=="opening_snapshot_missing"
+    assert not report.summary.contributions
+    points.append(point("2026-12-08","150"))
+    zero=build_book_report(points,date(2026,11,27),date(2026,12,1),date(2026,12,9),weekdays_only=True)
+    assert zero.summary.pnl==D(0) and not zero.summary.complete
+    assert zero.summary.coverage_from==date(2026,12,4) and zero.summary.coverage_to==date(2026,12,8)
+    assert zero.summary.reason=="opening_snapshot_partial"
